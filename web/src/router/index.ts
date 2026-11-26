@@ -10,10 +10,14 @@ import type { RouteRecordRaw } from 'vue-router'
 
 import DefaultLayout from '@/layouts/default/index.vue'
 
+import { bidRoutes } from './modules/bid'
 import { demoRoutes } from './modules/demo'
 import { homeRoutes } from './modules/home'
+import { infraRoutes } from './modules/infra'
+import { kbRoutes } from './modules/kb'
 import { profileRoutes } from './modules/profile'
 import { systemRoutes } from './modules/system'
+import { tenantRoutes } from './modules/tenant'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -37,6 +41,10 @@ declare module 'vue-router' {
 /** 布局内业务路由（侧栏菜单由该树按权限过滤生成；新增业务模块在 router/modules/ 建文件后于此合并） */
 export const layoutChildren: RouteRecordRaw[] = [
   ...homeRoutes,
+  ...bidRoutes,
+  ...kbRoutes,
+  ...infraRoutes,
+  ...tenantRoutes,
   ...systemRoutes,
   ...demoRoutes,
   ...profileRoutes,
@@ -56,6 +64,13 @@ const routes: RouteRecordRaw[] = [
     name: 'Login',
     component: () => import('@/views/login/index.vue'),
     meta: { title: '登录', public: true },
+  },
+  {
+    // 自助注册页挂根级（公开免登录；已登录访问弹回首页）
+    path: '/register',
+    name: 'TenantRegister',
+    component: () => import('@/views/register/index.vue'),
+    meta: { title: '租户注册', public: true },
   },
   {
     path: '/',

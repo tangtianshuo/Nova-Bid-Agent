@@ -8,6 +8,7 @@ import request from 'supertest'
 import { AppModule } from '../src/app.module'
 import { dataSourceStub } from './support/data-source-stub'
 import { AsyncTaskQueue } from '../src/common/async/async-task-queue'
+import { PLATFORM_TENANT_ID } from '../src/common/constants/tenant.constants'
 import type { ApiResponse } from '../src/common/interfaces/api-response.interface'
 import type { PageResult } from '../src/common/interfaces/page-result.interface'
 import type { DeptVo } from '../src/modules/system/dept/dto/dept.dto'
@@ -53,23 +54,23 @@ const NEW_USER_ID = '00000000-0000-4000-8000-000000000004'
 // ===== 内存数据（admin 挂根部门 + 研发部 + 通用状态字典 + 初始口令参数） =====
 
 const users: Partial<UserEntity>[] = [
-  { id: ADMIN_ID, username: 'admin', nickname: '系统管理员', password: PASSWORD_HASH, status: true, deptId: DEPT_ROOT_ID },
-  { id: PLAIN_USER_ID, username: 'nobody', nickname: '无权限用户', password: PASSWORD_HASH, status: true, deptId: null },
+  { id: ADMIN_ID, tenantId: PLATFORM_TENANT_ID, username: 'admin', nickname: '系统管理员', password: PASSWORD_HASH, status: true, deptId: DEPT_ROOT_ID },
+  { id: PLAIN_USER_ID, tenantId: PLATFORM_TENANT_ID, username: 'nobody', nickname: '无权限用户', password: PASSWORD_HASH, status: true, deptId: null },
 ]
 const roles: Partial<RoleEntity>[] = [
-  { id: SUPER_ADMIN_ROLE_ID, code: 'super_admin', name: '超级管理员', status: true },
+  { id: SUPER_ADMIN_ROLE_ID, tenantId: PLATFORM_TENANT_ID, code: 'super_admin', name: '超级管理员', status: true },
 ]
 const userRoles: Partial<UserRoleEntity>[] = [
   { userId: ADMIN_ID, roleId: SUPER_ADMIN_ROLE_ID },
 ]
 const rolePermissions: Partial<RolePermissionEntity>[] = []
 const depts: Partial<DeptEntity>[] = [
-  { id: DEPT_ROOT_ID, name: 'n-1 科技有限公司', parentId: null, sort: 0, status: true },
-  { id: DEPT_DEV_ID, name: '研发部', parentId: DEPT_ROOT_ID, sort: 1, status: true },
+  { id: DEPT_ROOT_ID, tenantId: PLATFORM_TENANT_ID, name: 'n-1 科技有限公司', parentId: null, sort: 0, status: true },
+  { id: DEPT_DEV_ID, tenantId: PLATFORM_TENANT_ID, name: '研发部', parentId: DEPT_ROOT_ID, sort: 1, status: true },
 ]
 const posts: Partial<PostEntity>[] = [
-  { id: POST_CEO_ID, code: 'ceo', name: '董事长', sort: 1, status: true },
-  { id: POST_SE_ID, code: 'se', name: '研发工程师', sort: 2, status: true },
+  { id: POST_CEO_ID, tenantId: PLATFORM_TENANT_ID, code: 'ceo', name: '董事长', sort: 1, status: true },
+  { id: POST_SE_ID, tenantId: PLATFORM_TENANT_ID, code: 'se', name: '研发工程师', sort: 2, status: true },
 ]
 const dictTypes: Partial<DictTypeEntity>[] = [
   { id: DICT_TYPE_STATUS_ID, name: '通用状态', type: 'common_status', status: true, remark: null },
@@ -300,7 +301,7 @@ describe('SystemExtension (e2e)', () => {
       })
   })
 
-  it('权限点清单应返回注册表全集（30 项，角色分配弹窗数据源）', () => {
+  it('权限点清单应返回注册表全集（69 项，角色分配弹窗数据源）', () => {
     return request(server)
       .get('/api/system/permission/list')
       .set('Authorization', `Bearer ${adminToken}`)
@@ -308,8 +309,9 @@ describe('SystemExtension (e2e)', () => {
       .expect((res) => {
         const body = res.body as ApiResponse<PermissionPoint[]>
         expect(body.code).toBe(0)
-        expect(body.data?.length).toBe(34)
+        expect(body.data?.length).toBe(69)
         expect(body.data?.map(point => point.code)).toContain('system:dict:query')
+        expect(body.data?.map(point => point.code)).toContain('kb:doc:query')
         expect(body.data?.every(point => typeof point.label === 'string' && point.label.length > 0)).toBe(true)
       })
   })

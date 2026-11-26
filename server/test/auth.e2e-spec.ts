@@ -8,6 +8,7 @@ import request from 'supertest'
 import { AppModule } from '../src/app.module'
 import { dataSourceStub } from './support/data-source-stub'
 import { AsyncTaskQueue } from '../src/common/async/async-task-queue'
+import { PLATFORM_TENANT_ID } from '../src/common/constants/tenant.constants'
 import type { ApiResponse } from '../src/common/interfaces/api-response.interface'
 import type { PermissionInfoVo } from '../src/modules/system/auth/dto/permission-info.dto'
 import { LoginLogEntity } from '../src/modules/system/entities/login-log.entity'
@@ -33,11 +34,11 @@ const PLAIN_USER_ID = '00000000-0000-0000-0000-000000000003'
 
 /** 内存数据：超管 admin + 无任何角色的普通用户 nobody（覆盖权限两极） */
 const users: Partial<UserEntity>[] = [
-  { id: ADMIN_ID, username: 'admin', nickname: '系统管理员', password: PASSWORD_HASH, status: true },
-  { id: PLAIN_USER_ID, username: 'nobody', nickname: '无权限用户', password: PASSWORD_HASH, status: true },
+  { id: ADMIN_ID, tenantId: PLATFORM_TENANT_ID, username: 'admin', nickname: '系统管理员', password: PASSWORD_HASH, status: true },
+  { id: PLAIN_USER_ID, tenantId: PLATFORM_TENANT_ID, username: 'nobody', nickname: '无权限用户', password: PASSWORD_HASH, status: true },
 ]
 const roles: Partial<RoleEntity>[] = [
-  { id: SUPER_ADMIN_ROLE_ID, code: 'super_admin', name: '超级管理员', status: true },
+  { id: SUPER_ADMIN_ROLE_ID, tenantId: PLATFORM_TENANT_ID, code: 'super_admin', name: '超级管理员', status: true },
 ]
 const userRoles: Partial<UserRoleEntity>[] = [
   { userId: ADMIN_ID, roleId: SUPER_ADMIN_ROLE_ID },
@@ -216,11 +217,15 @@ describe('Auth (e2e)', () => {
           nickname: '系统管理员',
         })
         expect(body.data?.roles).toEqual(['super_admin'])
-        // super_admin 收敛：返回注册表全集（批次五扩至 30、批次六 demo 接入后 34 个权限串）
+        // super_admin 收敛：返回注册表全集（system 30 + demo 4 + tenant 13 + bid 5 + infra 5 + kb 12 = 69）
         expect(body.data?.permissions).toContain(SYSTEM_PERMISSION_CODES.USER_QUERY)
         expect(body.data?.permissions).toContain(SYSTEM_PERMISSION_CODES.DICT_QUERY)
         expect(body.data?.permissions).toContain('demo:product:query')
-        expect(body.data?.permissions?.length).toBe(34)
+        expect(body.data?.permissions).toContain('tenant:tenant:query')
+        expect(body.data?.permissions).toContain('bid:project:query')
+        expect(body.data?.permissions).toContain('infra:storage:query')
+        expect(body.data?.permissions).toContain('kb:doc:query')
+        expect(body.data?.permissions?.length).toBe(69)
       })
   })
 

@@ -1,0 +1,191 @@
+# Nova-Bid-Agent 本地全栈基础设施一键部署编排（ADR-102）
+# 包含：API(nginx+NestJS) + Worker(独立NestJS) + PostgreSQL 17(pgvector) + Valkey 8(Redis) + RustFS(S3兼容) + Gotenberg
+# 启动命令：docker compose -f docker-compose.local.yml up -d --build
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    container_name: nova-bid-local-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: nova_bid
+      POSTGRES_PASSWORD: nova_bid_local_2026
+      POSTGRES_DB: nova_bid
+    ports:
+      - "15432:5432"
+    volumes:
+      - nova_bid_local_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nova_bid -d nova_bid"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: valkey/valkey:8-alpine
+    container_name: nova-bid-local-redis
+    restart: unless-stopped
+    command: ["valkey-server", "--appendonly", "yes"]
+    ports:
+      - "16379:6379"
+    volumes:
+      - nova_bid_local_redis:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  s3:
+    image: rustfs/rustfs:latest
+    container_name: nova-bid-local-s3
+    restart: unless-stopped
+    environment:
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_ACCESS_KEY: minioadmin
+      RUSTFS_SECRET_KEY: minioadmin123
+      RUSTFS_CORS_ALLOWED_ORIGINS: "*"
+      RUSTFS_CONSOLE_CORS_ALLOWED_ORIGINS: "*"
+    ports:
+      - "19000:9000"
+      - "19001:9001"
+    volumes:
+      - nova_bid_local_s3:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:9000/health >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  gotenberg:
+    image: gotenberg/gotenberg:8
+    container_name: nova-bid-local-gotenberg
+    restart: unless-stopped
+    ports:
+      - "13001:3000"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VITE_SIGN_SECRET: nova-bid-local-sign-secret-2026
+    image: nova-bid:local
+    container_name: nova-bid-local-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      s3:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      APP_ROLE: api
+      PORT: "3000"
+      DB_TYPE: postgres
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_USERNAME: nova_bid
+      DB_PASSWORD: nova_bid_local_2026
+      DB_DATABASE: nova_bid
+      DB_SYNC: "false"
+      SWAGGER_ENABLED: "true"
+      JWT_SECRET: nova-bid-local-jwt-secret-2026-verify
+      JWT_EXPIRES: 8h
+      USER_INIT_PASSWORD: admin123
+      SIGNATURE_ENABLED: "true"
+      SIGNATURE_SECRET: nova-bid-local-sign-secret-2026
+      SIGNATURE_EXPIRE_MS: "300000"
+      REDIS_ENABLED: "true"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_KEY_PREFIX: "nb:"
+      AUTH_CACHE_ENABLED: "true"
+      AUTH_CACHE_TTL_SEC: "300"
+      THROTTLE_ENABLED: "true"
+      THROTTLE_TTL_MS: "60000"
+      THROTTLE_LIMIT: "300"
+      S3_ENDPOINT: http://s3:9000
+      S3_PUBLIC_ENDPOINT: http://localhost:19000
+      S3_REGION: us-east-1
+      S3_BUCKET: nova-bid
+      S3_ACCESS_KEY_ID: minioadmin
+      S3_SECRET_ACCESS_KEY: minioadmin123
+      S3_FORCE_PATH_STYLE: "true"
+      S3_PRESIGN_EXPIRES_SEC: "900"
+      S3_AUTO_CREATE_BUCKET: "true"
+      GOTENBERG_URL: http://gotenberg:3000
+      AI_MOCK_ENABLED: "${AI_MOCK_ENABLED:-true}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+    ports:
+      - "18081:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VITE_SIGN_SECRET: nova-bid-local-sign-secret-2026
+    image: nova-bid:local
+    container_name: nova-bid-local-worker
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      s3:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      APP_ROLE: worker
+      DB_TYPE: postgres
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_USERNAME: nova_bid
+      DB_PASSWORD: nova_bid_local_2026
+      DB_DATABASE: nova_bid
+      DB_SYNC: "false"
+      JWT_SECRET: nova-bid-local-jwt-secret-2026-verify
+      SIGNATURE_ENABLED: "true"
+      SIGNATURE_SECRET: nova-bid-local-sign-secret-2026
+      REDIS_ENABLED: "true"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_KEY_PREFIX: "nb:"
+      AUTH_CACHE_ENABLED: "true"
+      WORKER_CONCURRENCY: "4"
+      S3_ENDPOINT: http://s3:9000
+      S3_PUBLIC_ENDPOINT: http://localhost:19000
+      S3_REGION: us-east-1
+      S3_BUCKET: nova-bid
+      S3_ACCESS_KEY_ID: minioadmin
+      S3_SECRET_ACCESS_KEY: minioadmin123
+      S3_FORCE_PATH_STYLE: "true"
+      S3_PRESIGN_EXPIRES_SEC: "900"
+      S3_AUTO_CREATE_BUCKET: "false"
+      GOTENBERG_URL: http://gotenberg:3000
+      AI_MOCK_ENABLED: "${AI_MOCK_ENABLED:-true}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+
+volumes:
+  nova_bid_local_db:
+  nova_bid_local_redis:
+  nova_bid_local_s3:
