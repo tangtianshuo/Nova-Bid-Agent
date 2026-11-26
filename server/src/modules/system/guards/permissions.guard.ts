@@ -40,8 +40,8 @@ export class PermissionsGuard implements CanActivate {
     if (!user?.id)
       throw new InternalServerErrorException('权限校验前置条件缺失')
 
-    // 逐请求现查（super_admin 全集在 PermissionService 内收敛）；角色与权限变更即时生效
-    const owned = await this.permissionService.getUserPermissionCodes(user.id)
+    // 逐请求现查（super_admin 全集在 PermissionService 内按平台租户收敛）；角色与权限变更即时生效
+    const owned = await this.permissionService.getUserPermissionCodes(user.id, user.userTenantId)
     if (required.some(code => owned.includes(code)))
       return true
     throw new ForbiddenException('没有该操作权限')

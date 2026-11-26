@@ -1,0 +1,105 @@
+# Nova-Bid-Agent 生产运行编排（ADR-102：纯 NestJS 双进程 + PG17 pgvector + Valkey/Redis + Gotenberg）
+# 对象存储优先对接公有云 S3/OSS（由 server.env 配置 S3_*）
+services:
+  nova-bid:
+    image: ${NOVA_BID_IMAGE:-nova-bid:latest}
+    container_name: nova-bid-api
+    restart: unless-stopped
+    env_file:
+      - ./server.env
+    environment:
+      APP_ROLE: api
+      REDIS_ENABLED: "true"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      GOTENBERG_URL: http://gotenberg:3000
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "0.0.0.0:18081:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    networks:
+      default:
+      edge:
+        aliases:
+          - nova-bid
+
+  nova-bid-worker:
+    image: ${NOVA_BID_IMAGE:-nova-bid:latest}
+    container_name: nova-bid-worker
+    restart: unless-stopped
+    env_file:
+      - ./server.env
+    environment:
+      APP_ROLE: worker
+      REDIS_ENABLED: "true"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      GOTENBERG_URL: http://gotenberg:3000
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nova-bid:
+        condition: service_healthy
+    networks:
+      - default
+
+  db:
+    image: pgvector/pgvector:pg17
+    container_name: nova-bid-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: nova_bid
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD missing in .env}
+      POSTGRES_DB: nova_bid
+    volumes:
+      - nova_bid_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nova_bid -d nova_bid"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - default
+
+  redis:
+    image: valkey/valkey:8-alpine
+    container_name: nova-bid-redis
+    restart: unless-stopped
+    command: ["valkey-server", "--appendonly", "yes"]
+    volumes:
+      - nova_bid_redis:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - default
+
+  gotenberg:
+    image: gotenberg/gotenberg:8
+    container_name: nova-bid-gotenberg
+    restart: unless-stopped
+    networks:
+      - default
+
+networks:
+  default:
+  edge:
+    external: true
+    name: nova-edge
+
+volumes:
+  nova_bid_db:
+  nova_bid_redis:

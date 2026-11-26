@@ -12,6 +12,7 @@ import { PageParamDto } from '../../../../common/dto/page.dto'
 /** 操作日志列表出参 */
 export interface OperateLogVo {
   id: string
+  tenantId: string | null
   userId: string | null
   userName: string | null
   module: string

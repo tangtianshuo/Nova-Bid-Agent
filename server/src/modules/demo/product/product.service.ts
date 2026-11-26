@@ -9,6 +9,7 @@ import { InjectRepository } from '@nestjs/typeorm'
 import { Like, Not } from 'typeorm'
 import type { FindOptionsWhere, Repository } from 'typeorm'
 
+import { requestContext } from '../../../common/context/request-context'
 import { businessError } from '../../../common/exceptions/business-error'
 import type { PageResult } from '../../../common/interfaces/page-result.interface'
 import { DemoProductEntity } from '../entities/product.entity'
@@ -22,9 +23,9 @@ export class DemoProductService {
     private readonly productRepository: Repository<DemoProductEntity>,
   ) {}
 
-  /** 分页查询（名称模糊、分类 / 状态精确过滤） */
+  /** 分页查询（按当前租户隔离；名称模糊、分类 / 状态精确过滤） */
   async getPage(dto: ProductPageDto): Promise<PageResult<ProductVo>> {
-    const where: FindOptionsWhere<DemoProductEntity> = {}
+    const where: FindOptionsWhere<DemoProductEntity> = { tenantId: requestContext.getTenantIdOrPlatform() }
     if (dto.name !== undefined && dto.name !== '')
       where.name = Like(`%${dto.name}%`)
     if (dto.category !== undefined && dto.category !== '')
@@ -40,25 +41,27 @@ export class DemoProductService {
     return { list: list.map(product => this.toVo(product)), total }
   }
 
-  /** 单查商品 */
+  /** 单查商品（租户隔离） */
   async get(id: string): Promise<ProductVo> {
-    return this.toVo(await this.getExistsProduct(id))
+    return this.toVo(await this.getExistsProduct(id, requestContext.getTenantIdOrPlatform()))
   }
 
-  /** 上架商品全量列表（下拉数据源示范；数量有限不分页） */
+  /** 上架商品全量列表（当前租户下拉数据源示范；数量有限不分页） */
   async listEnabled(): Promise<ProductVo[]> {
     const list = await this.productRepository.find({
-      where: { status: true },
+      where: { status: true, tenantId: requestContext.getTenantIdOrPlatform() },
       order: { id: 'DESC' },
     })
     return list.map(product => this.toVo(product))
   }
 
-  /** 创建商品：name 查重 */
+  /** 创建商品：租户内 name 查重 */
   async create(dto: ProductCreateDto): Promise<string> {
-    await this.validateNameAvailable(dto.name)
+    const tenantId = requestContext.getTenantIdOrPlatform()
+    await this.validateNameAvailable(dto.name, tenantId)
     const product = await this.productRepository.save(
       this.productRepository.create({
+        tenantId,
         name: dto.name,
         category: dto.category,
         price: dto.price,
@@ -69,10 +72,11 @@ export class DemoProductService {
     return product.id
   }
 
-  /** 更新商品：name 查重排除自身 */
+  /** 更新商品：租户内 name 查重排除自身 */
   async update(dto: ProductUpdateDto): Promise<void> {
-    const product = await this.getExistsProduct(dto.id)
-    await this.validateNameAvailable(dto.name, product.id)
+    const tenantId = requestContext.getTenantIdOrPlatform()
+    const product = await this.getExistsProduct(dto.id, tenantId)
+    await this.validateNameAvailable(dto.name, tenantId, product.id)
     product.name = dto.name
     product.category = dto.category
     product.price = dto.price
@@ -81,16 +85,16 @@ export class DemoProductService {
     await this.productRepository.save(product)
   }
 
-  /** 删除商品：软删（单表无关联，不连带清理） */
+  /** 删除商品：软删（租户隔离，单表无关联） */
   async remove(id: string): Promise<void> {
-    const product = await this.getExistsProduct(id)
+    const product = await this.getExistsProduct(id, requestContext.getTenantIdOrPlatform())
     await this.productRepository.softRemove(product)
   }
 
-  /** name 可用性校验：未删行内唯一（排除自身） */
-  private async validateNameAvailable(name: string, excludeId?: string): Promise<void> {
+  /** name 可用性校验：租户内未删行唯一（排除自身） */
+  private async validateNameAvailable(name: string, tenantId: string, excludeId?: string): Promise<void> {
     const duplicated = await this.productRepository.findOne({
-      where: excludeId ? { name, id: Not(excludeId) } : { name },
+      where: excludeId ? { name, tenantId, id: Not(excludeId) } : { name, tenantId },
     })
     if (duplicated)
       throw businessError(DemoErrorCode.PRODUCT_NAME_DUPLICATE.message, {
@@ -98,9 +102,9 @@ export class DemoProductService {
       })
   }
 
-  /** 按主键查商品：不存在（含已软删）抛 PRODUCT_NOT_EXISTS */
-  private async getExistsProduct(id: string): Promise<DemoProductEntity> {
-    const product = await this.productRepository.findOne({ where: { id } })
+  /** 按主键与当前租户查商品：不存在或跨租户均抛 PRODUCT_NOT_EXISTS */
+  private async getExistsProduct(id: string, tenantId: string): Promise<DemoProductEntity> {
+    const product = await this.productRepository.findOne({ where: { id, tenantId } })
     if (!product)
       throw businessError(DemoErrorCode.PRODUCT_NOT_EXISTS.message, {
         code: DemoErrorCode.PRODUCT_NOT_EXISTS,

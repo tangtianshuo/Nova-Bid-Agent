@@ -13,11 +13,16 @@ import {
 } from 'typeorm'
 
 @Entity('system_operate_log')
+@Index('idx_system_operate_log_tenant_id', ['tenantId'])
 @Index('idx_system_operate_log_user_id', ['userId'])
 @Index('idx_system_operate_log_create_time', ['createTime'])
 export class OperateLogEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string
+
+  /** 生效租户 id（平台管理员跨租户代管时为目标租户；支持双主体审计） */
+  @Column({ type: 'uuid', nullable: true })
+  tenantId: string | null
 
   /** 操作人用户 id（逻辑外键；理论上注解接口均需登录，防御性可空） */
   @Column({ type: 'uuid', nullable: true })

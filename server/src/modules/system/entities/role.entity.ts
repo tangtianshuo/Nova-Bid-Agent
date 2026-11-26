@@ -6,12 +6,13 @@
  */
 import { Column, Entity, Index } from 'typeorm'
 
-import { BaseEntity } from '../../../common/orm/base.entity'
+import { DataScopeType } from '../../../common/data-scope/data-scope.constants'
+import { TenantBaseEntity } from '../../../common/orm/tenant-base.entity'
 
 @Entity('system_roles')
-// 部分唯一索引：软删历史行不占位，删除角色后同标识角色可重建
-@Index('uk_system_roles_code', ['code'], { where: 'deleted_at IS NULL' })
-export class RoleEntity extends BaseEntity {
+// 部分唯一索引：租户内未删行唯一（super_admin 为平台保留字）
+@Index('uk_system_roles_tenant_code', ['tenantId', 'code'], { where: 'deleted_at IS NULL' })
+export class RoleEntity extends TenantBaseEntity {
   /** 角色名称（展示用） */
   @Column({ type: 'varchar', length: 50 })
   name: string
@@ -27,6 +28,10 @@ export class RoleEntity extends BaseEntity {
   /** 启用状态：false 时该角色权限即时从用户权限集合中消失（查询侧仅计入启用角色） */
   @Column({ type: 'boolean', default: true })
   status: boolean
+
+  /** 租户内数据范围权限：1 全部 / 2 本部门及以下 / 3 仅本部门 / 4 仅本人 */
+  @Column({ type: 'smallint', default: DataScopeType.ALL })
+  dataScope: DataScopeType
 
   /** 备注 */
   @Column({ type: 'varchar', length: 500, nullable: true })

@@ -7,6 +7,20 @@
 import type { PageParam, PageResult } from '@/api/http'
 import { http } from '@/api/http'
 
+/** 租户内数据范围权限：1 本租户全部 / 2 本部门及以下 / 3 仅本部门 / 4 仅本人 */
+export type DataScopeType = 1 | 2 | 3 | 4
+
+export const DATA_SCOPE_OPTIONS: Array<{ value: DataScopeType, label: string }> = [
+  { value: 1, label: '本租户全部数据' },
+  { value: 2, label: '本部门及以下数据' },
+  { value: 3, label: '仅本部门数据' },
+  { value: 4, label: '仅本人数据' },
+]
+
+export function formatDataScopeLabel(scope?: number): string {
+  return DATA_SCOPE_OPTIONS.find(o => o.value === scope)?.label ?? '本租户全部数据'
+}
+
 /** 角色信息（后端 RoleVo） */
 export interface RoleVO {
   id: string
@@ -14,6 +28,7 @@ export interface RoleVO {
   code: string
   sort: number
   status: boolean
+  dataScope?: DataScopeType
   remark: string | null
   createTime: number
 }
@@ -23,6 +38,7 @@ export interface RoleCreateData {
   name: string
   code: string
   sort?: number
+  dataScope?: DataScopeType
   remark?: string
 }
 
@@ -32,6 +48,7 @@ export interface RoleUpdateData {
   name: string
   status: boolean
   sort?: number
+  dataScope?: DataScopeType
   remark?: string
 }
 

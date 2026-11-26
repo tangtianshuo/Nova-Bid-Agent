@@ -20,11 +20,42 @@ export interface AuthUserInfo {
   nickname: string
 }
 
-/** 权限信息（登录后一次拉齐：用户 + 角色 + 权限集合） */
+/** 当前生效租户信息（get-permission-info 下发） */
+export interface AuthTenantInfo {
+  id: string
+  code: string
+  name: string
+  tenantType: 'personal' | 'enterprise'
+  isPlatform: boolean
+}
+
+/** 权限信息（登录后一次拉齐：用户 + 角色 + 权限集合 + 租户上下文） */
 export interface PermissionInfo {
   user: AuthUserInfo
   roles: string[]
   permissions: string[]
+  tenant?: AuthTenantInfo
+  isPlatformAdmin?: boolean
+}
+
+/** 自助注册请求体 */
+export interface RegisterTenantPayload {
+  email: string
+  emailCode: string
+  username: string
+  password: string
+  tenantName: string
+  tenantType: 'personal' | 'enterprise'
+}
+
+/** 发送注册邮箱验证码 */
+export function sendRegisterEmailCodeApi(email: string) {
+  return http.post<{ devCode?: string }>('/system/auth/register/email-code', { email })
+}
+
+/** 租户自助注册 */
+export function registerTenantApi(payload: RegisterTenantPayload) {
+  return http.post<{ token: string, tenantId: string, userId: string }>('/system/auth/register', payload)
 }
 
 /** 登录：成功返回 JWT（无状态，有效期与刷新策略见 ADR-003） */

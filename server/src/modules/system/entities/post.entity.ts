@@ -6,12 +6,12 @@
  */
 import { Column, Entity, Index } from 'typeorm'
 
-import { BaseEntity } from '../../../common/orm/base.entity'
+import { TenantBaseEntity } from '../../../common/orm/tenant-base.entity'
 
 @Entity('system_post')
-// 部分唯一索引：软删历史行不占位，删除岗位后同标识岗位可重建
-@Index('uk_system_post_code', ['code'], { where: 'deleted_at IS NULL' })
-export class PostEntity extends BaseEntity {
+// 部分唯一索引：租户内未删行唯一
+@Index('uk_system_post_tenant_code', ['tenantId', 'code'], { where: 'deleted_at IS NULL' })
+export class PostEntity extends TenantBaseEntity {
   /** 岗位标识，未删行内唯一 */
   @Column({ type: 'varchar', length: 50 })
   code: string

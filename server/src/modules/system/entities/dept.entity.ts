@@ -6,11 +6,11 @@
  */
 import { Column, Entity, Index } from 'typeorm'
 
-import { BaseEntity } from '../../../common/orm/base.entity'
+import { TenantBaseEntity } from '../../../common/orm/tenant-base.entity'
 
 @Entity('system_dept')
 @Index('idx_system_dept_parent_id', ['parentId'])
-export class DeptEntity extends BaseEntity {
+export class DeptEntity extends TenantBaseEntity {
   /** 部门名称 */
   @Column({ type: 'varchar', length: 50 })
   name: string

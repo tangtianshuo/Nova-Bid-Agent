@@ -1,5 +1,6 @@
 import { describe, expect, it, jest } from '@jest/globals'
 
+import { PLATFORM_TENANT_ID } from '../../../common/constants/tenant.constants'
 import type { ClientInfo } from '../../../common/utils/client-info'
 import type { UserEntity } from '../entities/user.entity'
 import { SystemErrorCode } from '../error-codes'
@@ -92,6 +93,7 @@ describe('AuthService', () => {
       user: { id: adminUser.id, username: 'admin', nickname: '系统管理员' },
       roles: ['super_admin'],
       permissions: ['system:user:query'],
+      isPlatformAdmin: true,
     })
   })
 
@@ -184,7 +186,16 @@ describe('AuthService 登录日志埋点', () => {
 
   it('登出应记 logType 20 与当前用户', () => {
     const { service, loginLogService } = makeService({ user: adminUser })
-    service.logout({ id: adminUser.id, username: 'admin' }, client)
+    service.logout(
+      {
+        id: adminUser.id,
+        username: 'admin',
+        tenantId: PLATFORM_TENANT_ID,
+        userTenantId: PLATFORM_TENANT_ID,
+        isPlatformAdmin: true,
+      },
+      client,
+    )
     expect(loginLogService.recorded[0]).toMatchObject({
       logType: LOGIN_LOG_TYPE_LOGOUT,
       userId: adminUser.id,

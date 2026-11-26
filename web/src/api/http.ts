@@ -9,6 +9,7 @@ import axios, { type AxiosResponse } from 'axios'
 import { ElMessage } from 'element-plus'
 
 import { removeToken } from '@/utils/auth'
+import { getActiveTenantId, removeActiveTenantId } from '@/utils/tenant'
 
 import { SIGNATURE_WRITE_METHODS, isSignableData, resolveSignPath, serializeBody, signRequest } from './signature'
 
@@ -60,6 +61,11 @@ http.interceptors.request.use((config) => {
   if (token)
     config.headers.set('Authorization', `Bearer ${token}`)
 
+  // 平台管理员跨租户代管请求头（仅平台切换器写入，登出或 401 时清理）
+  const activeTenantId = getActiveTenantId()
+  if (activeTenantId)
+    config.headers.set('X-Tenant-Id', activeTenantId)
+
   const method = (config.method ?? 'get').toLowerCase()
   // FormData 等结构化类型不参与标准签名（后端标准方案亦不支持，此类接口应豁免或用自定义方案）
   if (SIGNATURE_WRITE_METHODS.includes(method) && isSignableData(config.data)) {
@@ -86,6 +92,7 @@ http.interceptors.request.use((config) => {
  */
 function redirectToLoginOnUnauthorized(): void {
   removeToken()
+  removeActiveTenantId()
   if (window.location.pathname !== '/login') {
     const redirect = encodeURIComponent(
       window.location.pathname + window.location.search,

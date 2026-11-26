@@ -4,13 +4,17 @@
  *
  * 描述: 角色服务：分页查询、创建、更新、软删、权限分配（内置角色保护 + 读写不对称 + 差集增量绑定）
  */
-import { Injectable } from '@nestjs/common'
+import { Injectable, Optional } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
 import { In, Like } from 'typeorm'
 import type { FindOptionsWhere, Repository } from 'typeorm'
 
+import { PLATFORM_TENANT_ID, TENANT_ADMIN_ROLE_CODE } from '../../../common/constants/tenant.constants'
+import { requestContext } from '../../../common/context/request-context'
+import { DataScopeType } from '../../../common/data-scope/data-scope.constants'
 import { businessError } from '../../../common/exceptions/business-error'
 import type { PageResult } from '../../../common/interfaces/page-result.interface'
+import { AuthCacheService } from '../../../common/redis/auth-cache.service'
 import { RolePermissionEntity } from '../entities/role-permission.entity'
 import { RoleEntity } from '../entities/role.entity'
 import { UserRoleEntity } from '../entities/user-role.entity'
@@ -29,11 +33,13 @@ export class RoleService {
     @InjectRepository(UserRoleEntity)
     private readonly userRoleRepository: Repository<UserRoleEntity>,
     private readonly registry: PermissionRegistry,
+    @Optional()
+    private readonly authCache?: AuthCacheService,
   ) {}
 
-  /** 分页查询（名称模糊、状态精确过滤） */
+  /** 分页查询（按当前租户隔离；名称模糊、状态精确过滤） */
   async getPage(dto: RolePageDto): Promise<PageResult<RoleVo>> {
-    const where: FindOptionsWhere<RoleEntity> = {}
+    const where: FindOptionsWhere<RoleEntity> = { tenantId: requestContext.getTenantIdOrPlatform() }
     if (dto.name !== undefined)
       where.name = Like(`%${dto.name}%`)
     if (dto.status !== undefined)
@@ -47,10 +53,10 @@ export class RoleService {
     return { list: list.map(role => this.toVo(role)), total }
   }
 
-  /** 启用状态全量列表（分配角色下拉的数据源；数量有限不分页） */
+  /** 启用状态全量列表（当前租户内分配角色下拉的数据源；数量有限不分页） */
   async listEnabled(): Promise<RoleVo[]> {
     const list = await this.roleRepository.find({
-      where: { status: true },
+      where: { status: true, tenantId: requestContext.getTenantIdOrPlatform() },
       order: { sort: 'ASC', createTime: 'ASC' },
     })
     return list.map(role => this.toVo(role))
@@ -63,46 +69,61 @@ export class RoleService {
     return { ...this.toVo(role), permissions: relations.map(relation => relation.permission) }
   }
 
-  /** 创建角色：code 查重；super_admin 为内置保留字拒绝创建（防止伪造同名角色获得全集判定） */
+  /** 创建角色：租户内 code 查重；super_admin 为平台保留字全租户拒绝创建 */
   async create(dto: RoleCreateDto): Promise<string> {
+    const tenantId = requestContext.getTenantIdOrPlatform()
     if (dto.code === SUPER_ADMIN_ROLE_CODE)
       throw businessError(SystemErrorCode.ROLE_CODE_DUPLICATE.message, {
         code: SystemErrorCode.ROLE_CODE_DUPLICATE,
       })
-    const duplicated = await this.roleRepository.findOne({ where: { code: dto.code } })
+    const duplicated = await this.roleRepository.findOne({ where: { code: dto.code, tenantId } })
     if (duplicated)
       throw businessError(SystemErrorCode.ROLE_CODE_DUPLICATE.message, {
         code: SystemErrorCode.ROLE_CODE_DUPLICATE,
       })
     const role = await this.roleRepository.save(
       this.roleRepository.create({
+        tenantId,
         name: dto.name,
         code: dto.code,
         sort: dto.sort ?? 0,
+        dataScope: dto.dataScope ?? DataScopeType.ALL,
         remark: dto.remark ?? null,
       }),
     )
     return role.id
   }
 
-  /** 更新角色基本信息（code 不可改；内置角色保护） */
+  /** 更新角色基本信息（code 不可改；内置 super_admin 与租户内置 tenant_admin 停用保护） */
   async update(dto: RoleUpdateDto): Promise<void> {
     const role = await this.getExistsRole(dto.id)
     this.validateNotBuiltinRole(role.id)
+    if (role.code === TENANT_ADMIN_ROLE_CODE && dto.status === false)
+      throw businessError(SystemErrorCode.ROLE_BUILTIN_FORBIDDEN.message, {
+        code: SystemErrorCode.ROLE_BUILTIN_FORBIDDEN,
+      })
     role.name = dto.name
     role.status = dto.status
     role.sort = dto.sort ?? role.sort
+    if (dto.dataScope !== undefined)
+      role.dataScope = dto.dataScope
     role.remark = dto.remark ?? null
     await this.roleRepository.save(role)
+    await this.authCache?.invalidateTenantPermissions(role.tenantId)
   }
 
-  /** 删除角色：软删 + 物理清理两类关联（内置角色保护） */
+  /** 删除角色：软删 + 物理清理两类关联（内置 super_admin 与 tenant_admin 禁删） */
   async remove(id: string): Promise<void> {
     const role = await this.getExistsRole(id)
     this.validateNotBuiltinRole(role.id)
+    if (role.code === TENANT_ADMIN_ROLE_CODE)
+      throw businessError(SystemErrorCode.ROLE_BUILTIN_FORBIDDEN.message, {
+        code: SystemErrorCode.ROLE_BUILTIN_FORBIDDEN,
+      })
     await this.roleRepository.softRemove(role)
     await this.rolePermissionRepository.delete({ roleId: role.id })
     await this.userRoleRepository.delete({ roleId: role.id })
+    await this.authCache?.invalidateTenantPermissions(role.tenantId)
   }
 
   /** 权限串回显 */
@@ -112,7 +133,7 @@ export class RoleService {
     return relations.map(relation => relation.permission)
   }
 
-  /** 分配权限：写入侧逐串校验注册表登记（读写不对称）；差集增量绑定（内置角色保护——super_admin 全集语义下分配无意义） */
+  /** 分配权限：写入侧逐串校验注册表登记 + 禁止向租户角色授予 platformOnly 权限 */
   async assignPermissions(roleId: string, permissions: string[]): Promise<void> {
     const role = await this.getExistsRole(roleId)
     this.validateNotBuiltinRole(role.id)
@@ -123,6 +144,15 @@ export class RoleService {
         code: SystemErrorCode.ROLE_PERMISSION_UNKNOWN,
         data: unknown,
       })
+    // 平台专属权限防护：非平台租户角色禁止授予 platformOnly 权限
+    if (role.tenantId && role.tenantId !== PLATFORM_TENANT_ID) {
+      const forbidden = permissions.filter(code => this.registry.isPlatformOnly(code))
+      if (forbidden.length > 0)
+        throw businessError(`${SystemErrorCode.ROLE_PLATFORM_PERMISSION_FORBIDDEN.message}：${forbidden.join('、')}`, {
+          code: SystemErrorCode.ROLE_PLATFORM_PERMISSION_FORBIDDEN,
+          data: forbidden,
+        })
+    }
     const existing = await this.rolePermissionRepository.find({ where: { roleId: role.id } })
     const existingCodes = new Set(existing.map(relation => relation.permission))
     const targetCodes = new Set(permissions)
@@ -137,11 +167,14 @@ export class RoleService {
         toAdd.map(permission => ({ roleId: role.id, permission })),
       )
     }
+    await this.authCache?.invalidateTenantPermissions(role.tenantId)
   }
 
-  /** 按主键查角色：不存在（含已软删）抛 ROLE_NOT_EXISTS */
+  /** 按主键与当前租户查角色：不存在或跨租户均抛 ROLE_NOT_EXISTS */
   private async getExistsRole(id: string): Promise<RoleEntity> {
-    const role = await this.roleRepository.findOne({ where: { id } })
+    const role = await this.roleRepository.findOne({
+      where: { id, tenantId: requestContext.getTenantIdOrPlatform() },
+    })
     if (!role)
       throw businessError(SystemErrorCode.ROLE_NOT_EXISTS.message, { code: SystemErrorCode.ROLE_NOT_EXISTS })
     return role
@@ -162,6 +195,7 @@ export class RoleService {
       code: role.code,
       sort: role.sort,
       status: role.status,
+      dataScope: role.dataScope ?? DataScopeType.ALL,
       remark: role.remark,
       createTime: role.createTime,
     }

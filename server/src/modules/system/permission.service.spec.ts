@@ -108,4 +108,18 @@ describe('PermissionService 权限集合查询', () => {
     })
     await expect(service.getUserRoleCodes('u1')).resolves.toEqual(['operator'])
   })
+
+  it('非平台租户即使存在 super_admin 同名角色也不得展开全集，且剔除 platformOnly 权限', async () => {
+    const tenantId = '00000000-0000-4000-8000-000000000099'
+    const { service } = makeService({
+      relations: [{ userId: 'u-tenant', roleId: 'r-fake' }],
+      roles: [{ id: 'r-fake', tenantId, code: 'super_admin', status: true }],
+      rolePermissions: [
+        { roleId: 'r-fake', permission: 'system:user:query' },
+        { roleId: 'r-fake', permission: 'system:dict:create' },
+      ],
+    })
+    // system:dict:create 标记为 platformOnly，非平台用户必须被剔除，且不得展开注册表全集
+    await expect(service.getUserPermissionCodes('u-tenant', tenantId)).resolves.toEqual(['system:user:query'])
+  })
 })

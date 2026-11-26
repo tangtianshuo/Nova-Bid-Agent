@@ -8,6 +8,7 @@ import { Body, Controller, Delete, Get, Param, Post, Put } from '@nestjs/common'
 import { ApiOperation, ApiTags } from '@nestjs/swagger'
 
 import { OperateLog } from '../../../common/decorators/operate-log.decorator'
+import { Quota } from '../../../common/decorators/quota.decorator'
 import { RequirePermissions, SYSTEM_PERMISSION_CODES } from '../permissions'
 // 注意：作为 @Body() 元类型的 DTO 类必须值导入（import type 会在运行时擦除，
 // design:paramtypes 退化为 Object，ValidationPipe 的 whitelist 将拒绝全部字段）
@@ -29,6 +30,7 @@ export class DeptController {
 
   @ApiOperation({ summary: '创建部门' })
   @OperateLog('部门管理', '新增部门')
+  @Quota('depts')
   @RequirePermissions(SYSTEM_PERMISSION_CODES.DEPT_CREATE)
   @Post('create')
   async create(@Body() dto: DeptCreateDto): Promise<string> {

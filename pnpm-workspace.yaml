@@ -9,4 +9,5 @@ allowBuilds:
   '@scarf/scarf': false
   esbuild: true
   lefthook: true
+  msgpackr-extract: false
   unrs-resolver: true

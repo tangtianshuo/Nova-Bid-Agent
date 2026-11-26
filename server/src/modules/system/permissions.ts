@@ -49,6 +49,8 @@ export interface PermissionPoint {
   readonly code: string
   /** 中文名，如 '用户查询' */
   readonly label: string
+  /** 平台专属权限：true 时仅平台租户角色可授予，租户角色分配时拒绝且前端隐藏 */
+  readonly platformOnly?: boolean
 }
 
 /** system 模块的注册名（权限串首段须与之相等，启动期校验） */
@@ -67,13 +69,13 @@ export const SYSTEM_PERMISSIONS: readonly PermissionPoint[] = [
   { code: SYSTEM_PERMISSION_CODES.ROLE_DELETE, label: '角色删除' },
   { code: SYSTEM_PERMISSION_CODES.ROLE_ASSIGN_PERMISSION, label: '分配权限' },
   { code: SYSTEM_PERMISSION_CODES.DICT_QUERY, label: '字典查询' },
-  { code: SYSTEM_PERMISSION_CODES.DICT_CREATE, label: '字典新增' },
-  { code: SYSTEM_PERMISSION_CODES.DICT_UPDATE, label: '字典修改' },
-  { code: SYSTEM_PERMISSION_CODES.DICT_DELETE, label: '字典删除' },
+  { code: SYSTEM_PERMISSION_CODES.DICT_CREATE, label: '字典新增', platformOnly: true },
+  { code: SYSTEM_PERMISSION_CODES.DICT_UPDATE, label: '字典修改', platformOnly: true },
+  { code: SYSTEM_PERMISSION_CODES.DICT_DELETE, label: '字典删除', platformOnly: true },
   { code: SYSTEM_PERMISSION_CODES.CONFIG_QUERY, label: '参数查询' },
-  { code: SYSTEM_PERMISSION_CODES.CONFIG_CREATE, label: '参数新增' },
-  { code: SYSTEM_PERMISSION_CODES.CONFIG_UPDATE, label: '参数修改' },
-  { code: SYSTEM_PERMISSION_CODES.CONFIG_DELETE, label: '参数删除' },
+  { code: SYSTEM_PERMISSION_CODES.CONFIG_CREATE, label: '参数新增', platformOnly: true },
+  { code: SYSTEM_PERMISSION_CODES.CONFIG_UPDATE, label: '参数修改', platformOnly: true },
+  { code: SYSTEM_PERMISSION_CODES.CONFIG_DELETE, label: '参数删除', platformOnly: true },
   { code: SYSTEM_PERMISSION_CODES.DEPT_QUERY, label: '部门查询' },
   { code: SYSTEM_PERMISSION_CODES.DEPT_CREATE, label: '部门新增' },
   { code: SYSTEM_PERMISSION_CODES.DEPT_UPDATE, label: '部门修改' },
@@ -148,6 +150,21 @@ export class PermissionRegistry {
   /** 全部权限点元数据（code + label，权限点清单接口与角色分配界面的数据源） */
   allPoints(): PermissionPoint[] {
     return [...this.points.values()]
+  }
+
+  /** 租户可见权限点元数据（排除 platformOnly 平台专属权限，供租户管理员分配角色时展示） */
+  tenantPoints(): PermissionPoint[] {
+    return [...this.points.values()].filter(point => !point.platformOnly)
+  }
+
+  /** 租户可见权限串全集（排除 platformOnly，供新建租户初始化 tenant_admin 预设角色使用） */
+  tenantCodes(): string[] {
+    return this.tenantPoints().map(point => point.code)
+  }
+
+  /** 判定权限串是否为平台专属（租户角色禁止分配） */
+  isPlatformOnly(code: string): boolean {
+    return this.points.get(code)?.platformOnly === true
   }
 
   /** 写入侧登记校验：分配接口逐串调用，未登记返回 false 由调用方抛 ROLE_PERMISSION_UNKNOWN */

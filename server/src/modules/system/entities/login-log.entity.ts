@@ -7,11 +7,16 @@
 import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm'
 
 @Entity('system_login_log')
+@Index('idx_system_login_log_tenant_id', ['tenantId'])
 @Index('idx_system_login_log_username', ['username'])
 @Index('idx_system_login_log_login_time', ['loginTime'])
 export class LoginLogEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string
+
+  /** 所属租户 id（登录失败无法定位用户/租户时允许为空） */
+  @Column({ type: 'uuid', nullable: true })
+  tenantId: string | null
 
   /** 日志类型：10 登录 / 20 登出（常量见 system.constants.ts） */
   @Column({ type: 'smallint' })

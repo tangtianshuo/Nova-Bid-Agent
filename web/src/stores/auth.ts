@@ -13,8 +13,9 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
 import { getPermissionInfoApi, loginApi, logoutApi } from '@/api/auth'
-import type { AuthUserInfo } from '@/api/auth'
+import type { AuthTenantInfo, AuthUserInfo } from '@/api/auth'
 import { getToken, removeToken, setToken } from '@/utils/auth'
+import { removeActiveTenantId } from '@/utils/tenant'
 
 export const useAuthStore = defineStore('auth', () => {
   /** 登录令牌（内存镜像，恢复自 localStorage） */
@@ -22,6 +23,12 @@ export const useAuthStore = defineStore('auth', () => {
 
   /** 当前用户信息（权限信息加载后可用） */
   const user = ref<AuthUserInfo | null>(null)
+
+  /** 当前生效租户信息（权限信息加载后可用） */
+  const tenant = ref<AuthTenantInfo | null>(null)
+
+  /** 当前登录用户是否为平台管理员（属于平台租户） */
+  const isPlatformAdmin = ref(false)
 
   /** 角色代码集合 */
   const roles = ref<string[]>([])
@@ -42,12 +49,20 @@ export const useAuthStore = defineStore('auth', () => {
     setToken(data.token)
   }
 
+  /** 直接写入令牌（自助注册成功后复用） */
+  function setLoginToken(newToken: string): void {
+    token.value = newToken
+    setToken(newToken)
+  }
+
   /** 拉取权限信息（守卫在登录后首次导航时调用；isLoaded 置位前失败可重试） */
   async function loadPermissionInfo(): Promise<void> {
     const { data } = await getPermissionInfoApi()
     user.value = data.user
     roles.value = data.roles
     permissions.value = data.permissions
+    tenant.value = data.tenant ?? null
+    isPlatformAdmin.value = data.isPlatformAdmin ?? false
     isLoaded.value = true
   }
 
@@ -66,10 +81,13 @@ export const useAuthStore = defineStore('auth', () => {
   function resetLocalState(): void {
     token.value = ''
     user.value = null
+    tenant.value = null
+    isPlatformAdmin.value = false
     roles.value = []
     permissions.value = []
     isLoaded.value = false
     removeToken()
+    removeActiveTenantId()
   }
 
   /** 权限判定：无要求（undefined / 空串）视为仅需登录；持有任一即通过由调用方（some）承担 */
@@ -83,11 +101,14 @@ export const useAuthStore = defineStore('auth', () => {
   return {
     token,
     user,
+    tenant,
+    isPlatformAdmin,
     roles,
     permissions,
     isLoaded,
     isLoggedIn,
     login,
+    setLoginToken,
     loadPermissionInfo,
     logout,
     resetLocalState,

@@ -120,6 +120,17 @@ describe('http 鉴权注入与 401 处理', () => {
     expect(config.headers.get('Authorization')).toBe('Bearer jwt-abc')
   })
 
+  it('localStorage 持有 N1_ACTIVE_TENANT_ID 时请求应注入 X-Tenant-Id 头', async () => {
+    localStorage.setItem('N1_TOKEN', 'jwt-abc')
+    localStorage.setItem('N1_ACTIVE_TENANT_ID', 'tenant-001')
+    const captured = captureAdapter()
+
+    await http.get('/demo')
+    const config = captured[0]
+
+    expect(config.headers.get('X-Tenant-Id')).toBe('tenant-001')
+  })
+
   it('未登录时请求不注入 Authorization 头', async () => {
     const captured = captureAdapter()
 

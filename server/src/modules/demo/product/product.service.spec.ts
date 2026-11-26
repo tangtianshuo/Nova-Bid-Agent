@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@jest/globals'
 
+import { PLATFORM_TENANT_ID } from '../../../common/constants/tenant.constants'
 import type { DemoProductEntity } from '../entities/product.entity'
 import { DemoErrorCode } from '../error-codes'
 import { DemoProductService } from './product.service'
@@ -22,7 +23,7 @@ function matches(row: unknown, where: Record<string, unknown> | undefined): bool
 }
 
 function makeService(options: { products?: ProductRow[] } = {}) {
-  const products: ProductRow[] = (options.products ?? []).map(row => ({ ...row }))
+  const products: ProductRow[] = (options.products ?? []).map(row => ({ tenantId: PLATFORM_TENANT_ID, ...row }))
   const productRepository = {
     findOne: ({ where }: { where: Record<string, unknown> }) =>
       Promise.resolve(products.find(product => matches(product, where)) ?? null),

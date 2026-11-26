@@ -7,6 +7,8 @@
 import { Controller, Get } from '@nestjs/common'
 import { ApiOperation, ApiTags } from '@nestjs/swagger'
 
+import { PLATFORM_TENANT_ID } from '../../../common/constants/tenant.constants'
+import { requestContext } from '../../../common/context/request-context'
 import { PermissionRegistry, RequirePermissions, SYSTEM_PERMISSION_CODES } from '../permissions'
 import type { PermissionPoint } from '../permissions'
 
@@ -15,10 +17,12 @@ import type { PermissionPoint } from '../permissions'
 export class PermissionController {
   constructor(private readonly registry: PermissionRegistry) {}
 
-  @ApiOperation({ summary: '权限点全集清单（code + 中文名）' })
+  @ApiOperation({ summary: '权限点全集清单（平台租户返回全集，普通租户过滤 platformOnly）' })
   @RequirePermissions(SYSTEM_PERMISSION_CODES.ROLE_ASSIGN_PERMISSION)
   @Get('list')
   list(): PermissionPoint[] {
+    if (requestContext.getTenantIdOrPlatform() !== PLATFORM_TENANT_ID)
+      return this.registry.tenantPoints()
     return this.registry.allPoints()
   }
 }

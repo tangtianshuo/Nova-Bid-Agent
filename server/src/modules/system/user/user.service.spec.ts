@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals'
 import * as bcrypt from 'bcryptjs'
 
+import { PLATFORM_TENANT_ID } from '../../../common/constants/tenant.constants'
 import type { UserEntity } from '../entities/user.entity'
 import { SystemErrorCode } from '../error-codes'
 import { ADMIN_USER_ID } from '../system.constants'
@@ -16,11 +17,11 @@ function makeService(options: {
   posts?: { id: string }[]
   userPosts?: { userId: string, postId: string }[]
 } = {}) {
-  // 逐行浅拷贝：service 会就地修改实体字段，防跨用例污染共享常量
-  const users = (options.users ?? []).map(row => ({ ...row }))
-  const roles = options.roles ?? []
+  // 逐行浅拷贝并补默认平台租户 id：service 现按 requestContext.getTenantIdOrPlatform() 过滤
+  const users = (options.users ?? []).map(row => ({ tenantId: PLATFORM_TENANT_ID, ...row }))
+  const roles = (options.roles ?? []).map(row => ({ tenantId: PLATFORM_TENANT_ID, ...row }))
   const userRoles = options.userRoles ?? []
-  const posts = options.posts ?? []
+  const posts = (options.posts ?? []).map(row => ({ tenantId: PLATFORM_TENANT_ID, ...row }))
   const userPosts = options.userPosts ?? []
   const saved: Partial<UserEntity>[] = []
   const userPostInserted: { userId: string, postId: string }[] = []
@@ -74,6 +75,17 @@ function makeService(options: {
         roles.find(role =>
           Object.entries(where).every(([key, value]) => (role as Record<string, unknown>)[key] === value),
         ) ?? null,
+      ),
+    find: ({ where }: { where: Record<string, unknown> }) =>
+      Promise.resolve(
+        roles.filter((role) => {
+          const ids = (where.id as { value?: string[] } | undefined)?.value
+          if (ids !== undefined && !ids.includes(role.id))
+            return false
+          return Object.entries(where).every(([key, value]) =>
+            key === 'id' ? true : (role as Record<string, unknown>)[key] === value,
+          )
+        }),
       ),
   }
   const userPostRepository = {

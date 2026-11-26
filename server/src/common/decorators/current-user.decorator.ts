@@ -11,6 +11,12 @@ import type { Request } from 'express'
 export interface AuthUser {
   id: string
   username: string
+  /** 当前请求生效租户 id（跨租户代管时为目标租户） */
+  tenantId: string
+  /** 用户自身所属租户 id */
+  userTenantId: string
+  /** 是否属于平台租户 */
+  isPlatformAdmin: boolean
 }
 
 /** 请求对象上的挂载键 */

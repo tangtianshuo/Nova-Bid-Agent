@@ -8,6 +8,7 @@ import { Body, Controller, Delete, Get, Param, Post, Put, Query } from '@nestjs/
 import { ApiOperation, ApiTags } from '@nestjs/swagger'
 
 import { OperateLog } from '../../../common/decorators/operate-log.decorator'
+import { PlatformOnly } from '../../../common/decorators/platform-only.decorator'
 import type { PageResult } from '../../../common/interfaces/page-result.interface'
 import { RequirePermissions, SYSTEM_PERMISSION_CODES } from '../permissions'
 // 注意：作为 @Query()/@Body() 元类型的 DTO 类必须值导入（import type 会在运行时擦除，
@@ -38,6 +39,7 @@ export class DictController {
   }
 
   @ApiOperation({ summary: '创建字典类型' })
+  @PlatformOnly()
   @OperateLog('字典管理', '新增字典类型')
   @RequirePermissions(SYSTEM_PERMISSION_CODES.DICT_CREATE)
   @Post('type/create')
@@ -46,6 +48,7 @@ export class DictController {
   }
 
   @ApiOperation({ summary: '更新字典类型（标识变更级联改数据归属）' })
+  @PlatformOnly()
   @OperateLog('字典管理', '修改字典类型')
   @RequirePermissions(SYSTEM_PERMISSION_CODES.DICT_UPDATE)
   @Put('type/update')
@@ -54,6 +57,7 @@ export class DictController {
   }
 
   @ApiOperation({ summary: '删除字典类型（连带物理删除类型下全部数据）' })
+  @PlatformOnly()
   @OperateLog('字典管理', '删除字典类型')
   @RequirePermissions(SYSTEM_PERMISSION_CODES.DICT_DELETE)
   @Delete('type/delete/:id')
@@ -71,6 +75,7 @@ export class DictController {
   }
 
   @ApiOperation({ summary: '创建字典数据' })
+  @PlatformOnly()
   @OperateLog('字典管理', '新增字典数据')
   @RequirePermissions(SYSTEM_PERMISSION_CODES.DICT_CREATE)
   @Post('data/create')
@@ -79,6 +84,7 @@ export class DictController {
   }
 
   @ApiOperation({ summary: '更新字典数据' })
+  @PlatformOnly()
   @OperateLog('字典管理', '修改字典数据')
   @RequirePermissions(SYSTEM_PERMISSION_CODES.DICT_UPDATE)
   @Put('data/update')
@@ -87,6 +93,7 @@ export class DictController {
   }
 
   @ApiOperation({ summary: '删除字典数据' })
+  @PlatformOnly()
   @OperateLog('字典管理', '删除字典数据')
   @RequirePermissions(SYSTEM_PERMISSION_CODES.DICT_DELETE)
   @Delete('data/delete/:id')

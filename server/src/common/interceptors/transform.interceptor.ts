@@ -23,6 +23,12 @@ export class TransformInterceptor<T> implements NestInterceptor<T, ApiResponse<T
     context: ExecutionContext,
     next: CallHandler<T>,
   ): Observable<ApiResponse<T> | StreamableFile> {
+    const handler = typeof context.getHandler === 'function' ? context.getHandler() : undefined
+    // @Sse() 流式端点直接透传 MessageEvent，不走统一 JSON 包装
+    if (handler && Reflect.getMetadata('__sse__', handler)) {
+      return next.handle() as unknown as Observable<ApiResponse<T> | StreamableFile>
+    }
+
     const response = context.switchToHttp().getResponse<Response>()
     const request = context.switchToHttp().getRequest<Request>()
 

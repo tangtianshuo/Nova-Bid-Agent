@@ -8,6 +8,7 @@ import request from 'supertest'
 import { AppModule } from '../src/app.module'
 import { dataSourceStub } from './support/data-source-stub'
 import { AsyncTaskQueue } from '../src/common/async/async-task-queue'
+import { PLATFORM_TENANT_ID } from '../src/common/constants/tenant.constants'
 import type { ApiResponse } from '../src/common/interfaces/api-response.interface'
 import type { PageResult } from '../src/common/interfaces/page-result.interface'
 import { DemoProductEntity } from '../src/modules/demo/entities/product.entity'
@@ -33,19 +34,19 @@ const PLAIN_USER_ID = '00000000-0000-4000-8000-000000000003'
 // ===== 内存数据（admin 挂 super_admin 全集 + 两条示例商品，价格为 string 形态模拟 PG numeric 出参） =====
 
 const users: Partial<UserEntity>[] = [
-  { id: ADMIN_ID, username: 'admin', nickname: '系统管理员', password: PASSWORD_HASH, status: true },
-  { id: PLAIN_USER_ID, username: 'nobody', nickname: '无权限用户', password: PASSWORD_HASH, status: true },
+  { id: ADMIN_ID, tenantId: PLATFORM_TENANT_ID, username: 'admin', nickname: '系统管理员', password: PASSWORD_HASH, status: true },
+  { id: PLAIN_USER_ID, tenantId: PLATFORM_TENANT_ID, username: 'nobody', nickname: '无权限用户', password: PASSWORD_HASH, status: true },
 ]
 const roles: Partial<RoleEntity>[] = [
-  { id: SUPER_ADMIN_ROLE_ID, code: 'super_admin', name: '超级管理员', status: true },
+  { id: SUPER_ADMIN_ROLE_ID, tenantId: PLATFORM_TENANT_ID, code: 'super_admin', name: '超级管理员', status: true },
 ]
 const userRoles: Partial<UserRoleEntity>[] = [
   { userId: ADMIN_ID, roleId: SUPER_ADMIN_ROLE_ID },
 ]
 const rolePermissions: Partial<RolePermissionEntity>[] = []
 const products: Partial<DemoProductEntity>[] = [
-  { id: 'g1', name: '无线蓝牙耳机', category: 'digital', price: '299.00' as unknown as number, status: true },
-  { id: 'g2', name: '深入浅出 Vue.js', category: 'book', price: '89.00' as unknown as number, status: false },
+  { id: 'g1', tenantId: PLATFORM_TENANT_ID, name: '无线蓝牙耳机', category: 'digital', price: '299.00' as unknown as number, status: true },
+  { id: 'g2', tenantId: PLATFORM_TENANT_ID, name: '深入浅出 Vue.js', category: 'book', price: '89.00' as unknown as number, status: false },
 ]
 
 const operateLogs: Partial<OperateLogEntity>[] = []

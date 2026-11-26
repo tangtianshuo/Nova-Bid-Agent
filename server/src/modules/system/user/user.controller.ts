@@ -8,6 +8,7 @@ import { Body, Controller, Delete, Get, Param, Post, Put, Query } from '@nestjs/
 import { ApiOperation, ApiTags } from '@nestjs/swagger'
 
 import { OperateLog } from '../../../common/decorators/operate-log.decorator'
+import { Quota } from '../../../common/decorators/quota.decorator'
 import type { PageResult } from '../../../common/interfaces/page-result.interface'
 import { SYSTEM_PERMISSION_CODES } from '../permissions'
 import { RequirePermissions } from '../permissions'
@@ -37,6 +38,7 @@ export class UserController {
 
   @ApiOperation({ summary: '创建用户' })
   @OperateLog('用户管理', '创建用户')
+  @Quota('users')
   @RequirePermissions(SYSTEM_PERMISSION_CODES.USER_CREATE)
   @Post('create')
   async create(@Body() dto: UserCreateDto): Promise<string> {

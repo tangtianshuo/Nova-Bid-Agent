@@ -89,6 +89,12 @@ async function handleLogin(): Promise<void> {
         >
           登 录
         </el-button>
+        <div class="login-footer">
+          <span>还没有租户账号？</span>
+          <router-link to="/register" class="login-register-link">
+            立即免费注册
+          </router-link>
+        </div>
       </form>
     </main>
   </div>
@@ -156,5 +162,22 @@ async function handleLogin(): Promise<void> {
 .login-submit {
   margin-top: 4px;
   width: 100%;
+}
+
+.login-footer {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--n1-text-3);
+}
+
+.login-register-link {
+  color: var(--n1-color-primary);
+  text-decoration: none;
+}
+
+.login-register-link:hover {
+  text-decoration: underline;
 }
 </style>

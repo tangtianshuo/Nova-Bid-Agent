@@ -19,9 +19,9 @@ export function setupRouterGuard(router: Router): void {
     if (!auth.isLoggedIn && tagsView.isInitialized)
       tagsView.reset()
 
-    // 公开页面直接放行（登录页）；已登录访问登录页弹回首页
+    // 公开页面直接放行（登录页 / 注册页）；已登录访问登录或注册页弹回首页
     if (to.meta.public === true) {
-      if (auth.isLoggedIn && to.name === 'Login')
+      if (auth.isLoggedIn && (to.name === 'Login' || to.name === 'TenantRegister'))
         return { path: '/' }
       return true
     }

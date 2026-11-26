@@ -15,6 +15,7 @@ import type { PermissionInfoVo } from './dto/permission-info.dto'
 import { CurrentUser, type AuthUser } from '../../../common/decorators/current-user.decorator'
 import { OperateLog } from '../../../common/decorators/operate-log.decorator'
 import { Public } from '../../../common/decorators/public.decorator'
+import { SkipSubscriptionCheck } from '../../../common/decorators/skip-subscription.decorator'
 import { SkipSignature } from '../../../common/signature/decorators/skip-signature.decorator'
 import { getClientInfo } from '../../../common/utils/client-info'
 
@@ -31,6 +32,7 @@ export class AuthController {
     return this.authService.login(dto.username, dto.password, getClientInfo(request))
   }
 
+  @SkipSubscriptionCheck()
   @ApiOperation({ summary: '登出' })
   @Post('logout')
   logout(@CurrentUser() user: AuthUser, @Req() request: Request): void {
@@ -38,6 +40,7 @@ export class AuthController {
     this.authService.logout(user, getClientInfo(request))
   }
 
+  @SkipSubscriptionCheck()
   @ApiOperation({ summary: '修改密码（个人中心，验旧设新）' })
   @OperateLog('个人中心', '修改密码')
   @Put('change-password')
@@ -46,9 +49,10 @@ export class AuthController {
     await this.authService.changePassword(user.id, dto.oldPassword, dto.newPassword)
   }
 
+  @SkipSubscriptionCheck()
   @ApiOperation({ summary: '获取权限信息' })
   @Get('get-permission-info')
   async getPermissionInfo(@CurrentUser() user: AuthUser): Promise<PermissionInfoVo> {
-    return this.authService.getPermissionInfo(user.id)
+    return this.authService.getPermissionInfo(user.id, user.tenantId)
   }
 }

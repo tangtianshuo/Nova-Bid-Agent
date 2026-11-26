@@ -17,6 +17,7 @@ import { AuthController } from './auth/auth.controller'
 import { AuthService } from './auth/auth.service'
 import { SystemConfigController } from './config/config.controller'
 import { SystemConfigService } from './config/config.service'
+import { DataScopeService } from './data-scope.service'
 import { DeptController } from './dept/dept.controller'
 import { DeptService } from './dept/dept.service'
 import { DictController } from './dict/dict.controller'
@@ -101,13 +102,14 @@ import { DEFAULT_JWT_SECRET } from '../../config/configuration'
     SystemConfigService,
     PermissionService,
     PermissionRegistry,
+    DataScopeService,
     // 异步任务队列：日志异步入库的消费通道（@Global 导出，供认证服务与根作用域的操作日志拦截器注入）
     AsyncTaskQueue,
     OperateLogService,
     LoginLogService,
   ],
   // 导出供全局 Guard / 拦截器（APP_GUARD / APP_INTERCEPTOR 在根模块实例化）解析依赖，形态同 SignatureModule 先例
-  exports: [AuthService, PermissionService, PermissionRegistry, AsyncTaskQueue, OperateLogService],
+  exports: [AuthService, PermissionService, PermissionRegistry, DataScopeService, AsyncTaskQueue, OperateLogService],
 })
 export class SystemModule implements OnModuleInit {
   private readonly logger = new Logger(SystemModule.name)

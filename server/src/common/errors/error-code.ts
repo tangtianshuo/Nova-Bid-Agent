@@ -37,6 +37,8 @@ export const GlobalErrorCode = {
   NOT_FOUND: new ErrorCode(404, '请求不存在'),
   /** 请求方法不支持（语义对齐 HTTP 405） */
   METHOD_NOT_ALLOWED: new ErrorCode(405, '请求方法不支持'),
+  /** 请求过于频繁（语义对齐 HTTP 429） */
+  TOO_MANY_REQUESTS: new ErrorCode(429, '请求过于频繁，请稍后再试'),
   /** 服务端未知异常（兜底，不对外泄漏细节） */
   INTERNAL_SERVER_ERROR: new ErrorCode(500, '服务器内部错误'),
   /** 未分类业务错误：BusinessError 未指定错误码时的默认码 */

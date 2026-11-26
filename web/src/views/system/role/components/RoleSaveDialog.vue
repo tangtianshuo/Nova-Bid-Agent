@@ -24,6 +24,16 @@
           :disabled="!!form.id"
         />
       </el-form-item>
+      <el-form-item label="数据范围" prop="dataScope">
+        <el-select v-model="form.dataScope" style="width: 100%">
+          <el-option
+            v-for="item in DATA_SCOPE_OPTIONS"
+            :key="item.value"
+            :label="item.label"
+            :value="item.value"
+          />
+        </el-select>
+      </el-form-item>
       <el-form-item label="显示排序" prop="sort">
         <el-input-number v-model="form.sort" :min="0" :max="9999" />
       </el-form-item>
@@ -55,8 +65,8 @@
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { reactive, ref } from 'vue'
 
-import { createRole, updateRole } from '@/api/system/role'
-import type { RoleVO } from '@/api/system/role'
+import { createRole, DATA_SCOPE_OPTIONS, updateRole } from '@/api/system/role'
+import type { DataScopeType, RoleVO } from '@/api/system/role'
 
 const emit = defineEmits<{ saved: [] }>()
 
@@ -68,6 +78,7 @@ const form = reactive({
   id: undefined as string | undefined,
   name: '',
   code: '',
+  dataScope: 1 as DataScopeType,
   sort: 0,
   remark: '',
   status: true,
@@ -88,6 +99,7 @@ function open(role?: RoleVO): void {
     form.id = role.id
     form.name = role.name
     form.code = role.code
+    form.dataScope = role.dataScope ?? 1
     form.sort = role.sort
     form.remark = role.remark ?? ''
     form.status = role.status
@@ -99,6 +111,7 @@ function resetForm(): void {
   form.id = undefined
   form.name = ''
   form.code = ''
+  form.dataScope = 1
   form.sort = 0
   form.remark = ''
   form.status = true
@@ -116,6 +129,7 @@ async function handleSubmit(): Promise<void> {
         id: form.id,
         name: form.name,
         status: form.status,
+        dataScope: form.dataScope,
         sort: form.sort,
         remark: form.remark || undefined,
       })
@@ -125,6 +139,7 @@ async function handleSubmit(): Promise<void> {
       await createRole({
         name: form.name,
         code: form.code,
+        dataScope: form.dataScope,
         sort: form.sort,
         remark: form.remark || undefined,
       })

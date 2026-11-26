@@ -6,12 +6,12 @@
  */
 import { Column, Entity, Index } from 'typeorm'
 
-import { BaseEntity } from '../../../common/orm/base.entity'
+import { TenantBaseEntity } from '../../../common/orm/tenant-base.entity'
 
 @Entity('demo_product')
-// 部分唯一索引：软删历史行不占位，删除商品后同名商品可重建
-@Index('uk_demo_product_name', ['name'], { where: 'deleted_at IS NULL' })
-export class DemoProductEntity extends BaseEntity {
+// 部分唯一索引：租户内未删行唯一，删除商品后同租户同名商品可重建
+@Index('uk_demo_product_tenant_name', ['tenantId', 'name'], { where: 'deleted_at IS NULL' })
+export class DemoProductEntity extends TenantBaseEntity {
   /** 商品名称，未删行内唯一 */
   @Column({ type: 'varchar', length: 100 })
   name: string

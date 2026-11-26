@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@jest/globals'
 
+import { PLATFORM_TENANT_ID } from '../../../common/constants/tenant.constants'
 import type { DeptEntity } from '../entities/dept.entity'
 import { SystemErrorCode } from '../error-codes'
 import { DeptService } from './dept.service'
@@ -7,8 +8,8 @@ import { DeptService } from './dept.service'
 type DeptRow = Partial<DeptEntity> & { id: string }
 
 function makeService(options: { depts?: DeptRow[], hasUser?: boolean } = {}) {
-  // 逐行浅拷贝：service 会就地修改实体字段（如 parentId 重挂），防跨用例污染共享常量
-  const depts: DeptRow[] = (options.depts ?? []).map(row => ({ ...row }))
+  // 逐行浅拷贝并补默认平台租户 id：service 会就地修改实体字段并按租户过滤
+  const depts: DeptRow[] = (options.depts ?? []).map(row => ({ tenantId: PLATFORM_TENANT_ID, ...row }))
   const softRemoved: string[] = []
   const deptRepository = {
     findOne: ({ where }: { where: Record<string, unknown> }) =>

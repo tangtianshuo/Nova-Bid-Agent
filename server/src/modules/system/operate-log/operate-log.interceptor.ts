@@ -13,6 +13,7 @@ import type { Observable } from 'rxjs'
 import { catchError, tap, throwError } from 'rxjs'
 
 import { OperateLogService } from './operate-log.service'
+import { requestContext } from '../../../common/context/request-context'
 import { REQUEST_USER_KEY, type AuthUser } from '../../../common/decorators/current-user.decorator'
 import { OPERATE_LOG_METADATA, type OperateLogOptions } from '../../../common/decorators/operate-log.decorator'
 import { GlobalErrorCode } from '../../../common/errors/error-code'
@@ -96,6 +97,8 @@ export class OperateLogInterceptor implements NestInterceptor {
   ): void {
     try {
       const entity = new OperateLogEntity()
+      // 显式记录生效租户 + 实际操作人（AsyncTaskQueue 任务体脱离 ALS，必须在请求线程完成组装）
+      entity.tenantId = user?.tenantId ?? requestContext.tenantId ?? null
       entity.userId = user?.id ?? null
       entity.userName = user?.username ?? null
       entity.module = options.module

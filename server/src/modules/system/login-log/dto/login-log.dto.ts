@@ -14,6 +14,7 @@ import { LOGIN_LOG_TYPE_LOGIN, LOGIN_LOG_TYPE_LOGOUT } from '../../system.consta
 /** 登录日志列表出参 */
 export interface LoginLogVo {
   id: string
+  tenantId: string | null
   logType: number
   userId: string | null
   username: string

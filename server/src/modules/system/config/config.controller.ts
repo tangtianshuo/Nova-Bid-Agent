@@ -8,6 +8,7 @@ import { Body, Controller, Delete, Get, Param, Post, Put, Query } from '@nestjs/
 import { ApiOperation, ApiTags } from '@nestjs/swagger'
 
 import { OperateLog } from '../../../common/decorators/operate-log.decorator'
+import { PlatformOnly } from '../../../common/decorators/platform-only.decorator'
 import type { PageResult } from '../../../common/interfaces/page-result.interface'
 import { RequirePermissions, SYSTEM_PERMISSION_CODES } from '../permissions'
 // 注意：作为 @Query()/@Body() 元类型的 DTO 类必须值导入（import type 会在运行时擦除，
@@ -36,6 +37,7 @@ export class SystemConfigController {
   }
 
   @ApiOperation({ summary: '创建参数' })
+  @PlatformOnly()
   @OperateLog('参数管理', '新增参数')
   @RequirePermissions(SYSTEM_PERMISSION_CODES.CONFIG_CREATE)
   @Post('create')
@@ -44,6 +46,7 @@ export class SystemConfigController {
   }
 
   @ApiOperation({ summary: '更新参数' })
+  @PlatformOnly()
   @OperateLog('参数管理', '修改参数')
   @RequirePermissions(SYSTEM_PERMISSION_CODES.CONFIG_UPDATE)
   @Put('update')
@@ -52,6 +55,7 @@ export class SystemConfigController {
   }
 
   @ApiOperation({ summary: '删除参数' })
+  @PlatformOnly()
   @OperateLog('参数管理', '删除参数')
   @RequirePermissions(SYSTEM_PERMISSION_CODES.CONFIG_DELETE)
   @Delete('delete/:id')

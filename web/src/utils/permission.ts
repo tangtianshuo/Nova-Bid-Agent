@@ -27,6 +27,11 @@ const DOMAIN_LABELS: Record<string, string> = {
   'operate-log': '操作日志',
   'login-log': '登录日志',
   product: '商品管理',
+  tenant: '租户管理',
+  plan: '套餐管理',
+  subscription: '订阅与订单',
+  credit: '共享积分',
+  project: '标书项目',
 }
 
 /** 按权限串域段分组（code 形如 system:user:query，第二段为域） */

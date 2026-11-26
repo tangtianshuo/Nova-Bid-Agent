@@ -31,6 +31,8 @@ export const SystemErrorCode = {
   USER_USERNAME_DUPLICATE: new ErrorCode(100100001, '登录账号已存在'),
   /** 最后超管保护：不能禁用、删除或移除最后一名启用状态的超级管理员 */
   USER_LAST_SUPER_ADMIN_FORBIDDEN: new ErrorCode(100100003, '不能禁用、删除或移除最后一名启用状态的超级管理员'),
+  /** 租户内最后管理员保护：不能禁用、删除或移除本租户最后一名启用状态的租户管理员 */
+  USER_LAST_TENANT_ADMIN_FORBIDDEN: new ErrorCode(100100004, '不能禁用、删除或移除本租户最后一名启用状态的租户管理员'),
 
   // ===== 子域 002：角色 =====
   /** 角色不存在 */
@@ -41,6 +43,8 @@ export const SystemErrorCode = {
   ROLE_BUILTIN_FORBIDDEN: new ErrorCode(100200002, '内置角色不允许该操作'),
   /** 权限串未在代码注册表中登记（分配接口写入侧校验） */
   ROLE_PERMISSION_UNKNOWN: new ErrorCode(100200003, '权限串未在代码注册表中登记'),
+  /** 平台专属权限不可授予租户角色 */
+  ROLE_PLATFORM_PERMISSION_FORBIDDEN: new ErrorCode(100200004, '租户角色不允许分配平台专属权限'),
 
   // ===== 子域 003：字典 =====
   /** 字典类型不存在 */

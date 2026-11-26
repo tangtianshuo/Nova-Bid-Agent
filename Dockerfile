@@ -13,7 +13,7 @@ COPY server/package.json server/package.json
 COPY web/package.json web/package.json
 COPY e2e/package.json e2e/package.json
 
-RUN pnpm install --frozen-lockfile --filter server --filter web
+RUN pnpm install --frozen-lockfile --ignore-scripts --filter server --filter web
 
 # 拷贝源码并构建
 COPY . .
@@ -36,7 +36,7 @@ COPY server/package.json server/package.json
 COPY web/package.json web/package.json
 COPY e2e/package.json e2e/package.json
 
-RUN pnpm install --frozen-lockfile --prod --filter server
+RUN pnpm install --frozen-lockfile --prod --ignore-scripts --filter server
 
 # ---------- 运行时镜像：node + nginx 单镜像 ----------
 FROM node:22-alpine

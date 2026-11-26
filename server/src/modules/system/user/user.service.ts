@@ -4,15 +4,18 @@
  *
  * 描述: 用户服务：分页查询（部门 / 岗位批量补全）、创建、更新、软删、重置密码（参数表驱动初始口令）、角色与岗位分配
  */
-import { Injectable } from '@nestjs/common'
+import { Injectable, Optional } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { InjectRepository } from '@nestjs/typeorm'
 import * as bcrypt from 'bcryptjs'
 import { In, Like } from 'typeorm'
 import type { FindOptionsWhere, Repository } from 'typeorm'
 
+import { PLATFORM_TENANT_ID, TENANT_ADMIN_ROLE_CODE } from '../../../common/constants/tenant.constants'
+import { requestContext } from '../../../common/context/request-context'
 import { businessError } from '../../../common/exceptions/business-error'
 import type { PageResult } from '../../../common/interfaces/page-result.interface'
+import { AuthCacheService } from '../../../common/redis/auth-cache.service'
 import { SystemConfigService } from '../config/config.service'
 import { DeptEntity } from '../entities/dept.entity'
 import { PostEntity } from '../entities/post.entity'
@@ -41,11 +44,14 @@ export class UserService {
     private readonly postRepository: Repository<PostEntity>,
     private readonly configService: ConfigService,
     private readonly systemConfigService: SystemConfigService,
+    @Optional()
+    private readonly authCache?: AuthCacheService,
   ) {}
 
-  /** 分页查询（账号 / 昵称模糊、状态与部门精确过滤；部门名与岗位以两笔批量查询补全，避免 N+1） */
+  /** 分页查询（按当前租户隔离；账号 / 昵称模糊、状态与部门精确过滤；部门名与岗位以两笔批量查询补全） */
   async getPage(dto: UserPageDto): Promise<PageResult<UserVo>> {
-    const where: FindOptionsWhere<UserEntity> = {}
+    const tenantId = requestContext.getTenantIdOrPlatform()
+    const where: FindOptionsWhere<UserEntity> = { tenantId }
     if (dto.username !== undefined)
       where.username = Like(`%${dto.username}%`)
     if (dto.nickname !== undefined)
@@ -60,21 +66,46 @@ export class UserService {
       take: dto.pageSize,
       order: { createTime: 'DESC' },
     })
-    return { list: await this.decorateList(list), total }
+    return { list: await this.decorateList(list, tenantId), total }
   }
 
-  /** 创建用户：账号查重 + 部门 / 岗位存在性校验；未传口令则走三级兜底链取初始口令 */
+  /** 创建用户：用户名全局查重 + 同租户部门 / 岗位存在性校验；未传口令则走三级兜底链取初始口令 */
   async create(dto: UserCreateDto): Promise<string> {
+    const tenantId = requestContext.getTenantIdOrPlatform()
+    // 用户名保持全局唯一（不限租户），避免跨租户撞名
     const duplicated = await this.userRepository.findOne({ where: { username: dto.username } })
     if (duplicated)
       throw businessError(SystemErrorCode.USER_USERNAME_DUPLICATE.message, {
         code: SystemErrorCode.USER_USERNAME_DUPLICATE,
       })
-    await this.validateDeptExists(dto.deptId)
-    await this.validatePostsExist(dto.postIds)
+    await this.validateDeptExists(dto.deptId, tenantId)
+    await this.validatePostsExist(dto.postIds, tenantId)
     const password = await this.hashPassword(dto.password ?? (await this.getInitPassword()))
+    // 个人租户上限 1 走事务级建议锁兜底并发竞态（避免并发创建穿透单成员硬上限）
+    if (requestContext.tenantType === 'personal' && typeof this.userRepository.manager?.transaction === 'function') {
+      const createdId = await this.userRepository.manager.transaction(async (manager) => {
+        await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`personal_user:${tenantId}`])
+        const existingCount = await manager.count(UserEntity, { where: { tenantId } })
+        if (existingCount >= 1)
+          throw businessError('个人租户仅限 1 名成员，请升级为企业租户后再添加成员')
+        const created = await manager.save(
+          UserEntity,
+          manager.create(UserEntity, {
+            tenantId,
+            username: dto.username,
+            nickname: dto.nickname,
+            password,
+            deptId: dto.deptId ?? null,
+          }),
+        )
+        return created.id
+      })
+      await this.saveUserPosts(createdId, dto.postIds ?? [])
+      return createdId
+    }
     const user = await this.userRepository.save(
       this.userRepository.create({
+        tenantId,
         username: dto.username,
         nickname: dto.nickname,
         password,
@@ -85,53 +116,69 @@ export class UserService {
     return user.id
   }
 
-  /** 更新用户基本信息（账号不可改；部门 / 岗位差集同步；禁用时最后超管保护） */
+  /** 更新用户基本信息（账号不可改；部门 / 岗位同租户校验；禁用时最后超管 / 最后租户管理员保护） */
   async update(dto: UserUpdateDto): Promise<void> {
-    const user = await this.getExistsUser(dto.id)
+    const tenantId = requestContext.getTenantIdOrPlatform()
+    const user = await this.getExistsUser(dto.id, tenantId)
     if (dto.status === false)
-      await this.assertNotLastActiveSuperAdmin(user.id)
-    await this.validateDeptExists(dto.deptId)
-    await this.validatePostsExist(dto.postIds)
+      await this.assertNotLastActiveAdmin(user.id, tenantId)
+    await this.validateDeptExists(dto.deptId, tenantId)
+    await this.validatePostsExist(dto.postIds, tenantId)
     user.nickname = dto.nickname
     user.status = dto.status
     user.deptId = dto.deptId ?? null
     await this.userRepository.save(user)
     await this.saveUserPosts(user.id, dto.postIds ?? [])
+    await this.authCache?.invalidateUser(user.id, tenantId)
   }
 
-  /** 删除用户：软删（BaseEntity）+ 物理清理角色与岗位两类关联（最后超管保护） */
+  /** 删除用户：软删（BaseEntity）+ 物理清理角色与岗位两类关联（最后超管 / 最后租户管理员保护） */
   async remove(id: string): Promise<void> {
-    const user = await this.getExistsUser(id)
-    await this.assertNotLastActiveSuperAdmin(user.id)
+    const tenantId = requestContext.getTenantIdOrPlatform()
+    const user = await this.getExistsUser(id, tenantId)
+    await this.assertNotLastActiveAdmin(user.id, tenantId)
     await this.userRepository.softRemove(user)
     await this.userRoleRepository.delete({ userId: user.id })
     await this.userPostRepository.delete({ userId: user.id })
+    await this.authCache?.invalidateUser(user.id, tenantId)
   }
 
-  /** 重置密码：恢复为初始口令（三级兜底链，改参数即刻生效；管理操作对全部用户放行，含内置管理员） */
+  /** 重置密码：恢复为初始口令（三级兜底链，改参数即刻生效；管理操作对本租户全部用户放行） */
   async resetPassword(id: string): Promise<void> {
-    const user = await this.getExistsUser(id)
+    const tenantId = requestContext.getTenantIdOrPlatform()
+    const user = await this.getExistsUser(id, tenantId)
     user.password = await this.hashPassword(await this.getInitPassword())
     await this.userRepository.save(user)
   }
 
   /** 查用户已分配角色 id 集（分配角色弹窗回显） */
   async getRoleIds(id: string): Promise<string[]> {
-    await this.getExistsUser(id)
+    const tenantId = requestContext.getTenantIdOrPlatform()
+    await this.getExistsUser(id, tenantId)
     const relations = await this.userRoleRepository.find({ where: { userId: id } })
     return relations.map(relation => relation.roleId)
   }
 
-  /** 分配角色：全集差集增量绑定（物理删除 + 插入；解绑 super_admin 时最后超管保护） */
+  /** 分配角色：校验全部角色属于同一租户 + 差集增量绑定（解绑最后超管 / 最后租户管理员保护） */
   async assignRoles(dto: UserAssignRoleDto): Promise<void> {
-    const user = await this.getExistsUser(dto.id)
+    const tenantId = requestContext.getTenantIdOrPlatform()
+    const user = await this.getExistsUser(dto.id, tenantId)
+    const targetRoleIds = new Set(dto.roleIds)
+    // 同租户角色校验：禁止将平台角色或其他租户角色授予本租户用户
+    if (targetRoleIds.size > 0) {
+      const foundRoles = await this.roleRepository.find({
+        where: { id: In([...targetRoleIds]), tenantId },
+      })
+      if (foundRoles.length !== targetRoleIds.size)
+        throw businessError(SystemErrorCode.ROLE_NOT_EXISTS.message, { code: SystemErrorCode.ROLE_NOT_EXISTS })
+    }
     const existing = await this.userRoleRepository.find({ where: { userId: user.id } })
     const existingRoleIds = new Set(existing.map(relation => relation.roleId))
-    const targetRoleIds = new Set(dto.roleIds)
-    // 解绑场景校验：现有绑定含 super_admin 而目标集不含，且该用户是最后一名启用超管时拒绝
-    const superAdminRole = await this.roleRepository.findOne({ where: { code: SUPER_ADMIN_ROLE_CODE } })
-    if (superAdminRole && existingRoleIds.has(superAdminRole.id) && !targetRoleIds.has(superAdminRole.id))
-      await this.assertNotLastActiveSuperAdmin(user.id)
+    // 解绑场景校验：平台租户保护最后 super_admin，普通租户保护最后 tenant_admin
+    const protectedRoleCode = tenantId === PLATFORM_TENANT_ID ? SUPER_ADMIN_ROLE_CODE : TENANT_ADMIN_ROLE_CODE
+    const protectedRole = await this.roleRepository.findOne({ where: { code: protectedRoleCode, tenantId } })
+    if (protectedRole && existingRoleIds.has(protectedRole.id) && !targetRoleIds.has(protectedRole.id))
+      await this.assertNotLastActiveAdmin(user.id, tenantId)
     // 删除：现有但目标没有
     const toRemove = [...existingRoleIds].filter(roleId => !targetRoleIds.has(roleId))
     if (toRemove.length > 0)
@@ -143,6 +190,7 @@ export class UserService {
         toAdd.map(roleId => ({ userId: user.id, roleId })),
       )
     }
+    await this.authCache?.invalidateUser(user.id, tenantId)
   }
 
   /**
@@ -156,20 +204,20 @@ export class UserService {
     return this.configService.get<string>('user.initPassword') ?? 'admin123'
   }
 
-  /** 部门存在性校验（可选字段：不传跳过） */
-  private async validateDeptExists(deptId: string | undefined): Promise<void> {
+  /** 部门存在性校验（必须属于当前租户；可选字段不传跳过） */
+  private async validateDeptExists(deptId: string | undefined, tenantId: string): Promise<void> {
     if (deptId === undefined)
       return
-    const dept = await this.deptRepository.findOne({ where: { id: deptId } })
+    const dept = await this.deptRepository.findOne({ where: { id: deptId, tenantId } })
     if (!dept)
       throw businessError(SystemErrorCode.DEPT_NOT_EXISTS.message, { code: SystemErrorCode.DEPT_NOT_EXISTS })
   }
 
-  /** 岗位存在性校验（可选字段：批量比对数量，任一缺失即 POST_NOT_EXISTS） */
-  private async validatePostsExist(postIds: string[] | undefined): Promise<void> {
+  /** 岗位存在性校验（必须属于当前租户；批量比对数量，任一缺失即 POST_NOT_EXISTS） */
+  private async validatePostsExist(postIds: string[] | undefined, tenantId: string): Promise<void> {
     if (postIds === undefined || postIds.length === 0)
       return
-    const found = await this.postRepository.find({ where: { id: In(postIds) } })
+    const found = await this.postRepository.find({ where: { id: In(postIds), tenantId } })
     if (found.length !== new Set(postIds).size)
       throw businessError(SystemErrorCode.POST_NOT_EXISTS.message, { code: SystemErrorCode.POST_NOT_EXISTS })
   }
@@ -192,13 +240,13 @@ export class UserService {
     }
   }
 
-  /** 列表批量补全：部门名映射 + 岗位关联分组（两笔批量查询，替代逐行 leftJoin 的软删条件心智） */
-  private async decorateList(list: UserEntity[]): Promise<UserVo[]> {
+  /** 列表批量补全：同租户部门名映射 + 岗位关联分组 */
+  private async decorateList(list: UserEntity[], tenantId: string): Promise<UserVo[]> {
     if (list.length === 0)
       return []
     const deptIds = [...new Set(list.map(user => user.deptId).filter((id): id is string => id !== null))]
     const [depts, relations] = await Promise.all([
-      deptIds.length > 0 ? this.deptRepository.find({ where: { id: In(deptIds) } }) : Promise.resolve([]),
+      deptIds.length > 0 ? this.deptRepository.find({ where: { id: In(deptIds), tenantId } }) : Promise.resolve([]),
       this.userPostRepository.find({ where: { userId: In(list.map(user => user.id)) } }),
     ])
     const deptNameMap = new Map(depts.map(dept => [dept.id, dept.name]))
@@ -220,33 +268,38 @@ export class UserService {
     }))
   }
 
-  /** 按主键查用户：不存在（含已软删）抛 USER_NOT_EXISTS */
-  private async getExistsUser(id: string): Promise<UserEntity> {
-    const user = await this.userRepository.findOne({ where: { id } })
+  /** 按主键与当前租户查用户：不存在或跨租户均抛 USER_NOT_EXISTS */
+  private async getExistsUser(id: string, tenantId: string): Promise<UserEntity> {
+    const user = await this.userRepository.findOne({ where: { id, tenantId } })
     if (!user)
       throw businessError(SystemErrorCode.USER_NOT_EXISTS.message, { code: SystemErrorCode.USER_NOT_EXISTS })
     return user
   }
 
   /**
-   * 最后超管保护：目标是当前唯一启用状态的 super_admin 持有者时拒绝（禁用 / 删除 / 解绑前校验）。
-   * 守护不变量「系统始终有一名可用超管」——admin 个体不特殊，存在其他启用超管即放行；
-   * 目标已停用时不构成可用超管的减少（含异常的零启用态，不阻挠数据修复），同样放行。
+   * 管理员防自锁保护（禁用 / 删除 / 解绑前校验）：
+   * - 平台租户：统计范围收敛到平台租户内，守护唯一启用 super_admin；
+   * - 普通租户：守护本租户唯一启用 tenant_admin，防止租户管理能力彻底丢失。
    */
-  private async assertNotLastActiveSuperAdmin(userId: string): Promise<void> {
-    const superAdminRole = await this.roleRepository.findOne({ where: { code: SUPER_ADMIN_ROLE_CODE } })
-    // 防御兜底：角色缺失（异常数据）时无从谈起「最后超管」，放行
-    if (!superAdminRole)
+  private async assertNotLastActiveAdmin(userId: string, tenantId: string): Promise<void> {
+    const isPlatform = tenantId === PLATFORM_TENANT_ID
+    const roleCode = isPlatform ? SUPER_ADMIN_ROLE_CODE : TENANT_ADMIN_ROLE_CODE
+    const adminRole = await this.roleRepository.findOne({ where: { code: roleCode, tenantId } })
+    if (!adminRole)
       return
-    const bindings = await this.userRoleRepository.find({ where: { roleId: superAdminRole.id } })
+    const bindings = await this.userRoleRepository.find({ where: { roleId: adminRole.id } })
     const holderIds = bindings.map(binding => binding.userId)
     if (!holderIds.includes(userId))
       return
-    const activeHolders = await this.userRepository.find({ where: { id: In(holderIds), status: true } })
-    if (activeHolders.some(holder => holder.id === userId) && activeHolders.length === 1)
-      throw businessError(SystemErrorCode.USER_LAST_SUPER_ADMIN_FORBIDDEN.message, {
-        code: SystemErrorCode.USER_LAST_SUPER_ADMIN_FORBIDDEN,
-      })
+    const activeHolders = await this.userRepository.find({
+      where: { id: In(holderIds), tenantId, status: true },
+    })
+    if (activeHolders.some(holder => holder.id === userId) && activeHolders.length === 1) {
+      const errorCode = isPlatform
+        ? SystemErrorCode.USER_LAST_SUPER_ADMIN_FORBIDDEN
+        : SystemErrorCode.USER_LAST_TENANT_ADMIN_FORBIDDEN
+      throw businessError(errorCode.message, { code: errorCode })
+    }
   }
 
   private async hashPassword(plain: string): Promise<string> {

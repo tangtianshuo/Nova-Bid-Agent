@@ -10,6 +10,8 @@ import type { FindOptionsWhere } from 'typeorm'
 import { Like, Repository } from 'typeorm'
 
 import { AsyncTaskQueue } from '../../../common/async/async-task-queue'
+import { PLATFORM_TENANT_ID } from '../../../common/constants/tenant.constants'
+import { requestContext } from '../../../common/context/request-context'
 import type { PageResult } from '../../../common/interfaces/page-result.interface'
 import { OperateLogEntity } from '../entities/operate-log.entity'
 import type { OperateLogPageDto, OperateLogVo } from './dto/operate-log.dto'
@@ -33,9 +35,13 @@ export class OperateLogService {
     })
   }
 
-  /** 分页查询（时间倒序流水） */
+  /** 分页查询（时间倒序流水；普通租户仅看本租户，平台管理员未切换时可跨租户查询） */
   async getPage(dto: OperateLogPageDto): Promise<PageResult<OperateLogVo>> {
     const where: FindOptionsWhere<OperateLogEntity> = {}
+    const tenantId = requestContext.tenantId
+    const isPlatformViewAll = requestContext.isPlatformAdmin && tenantId === PLATFORM_TENANT_ID
+    if (tenantId && !isPlatformViewAll)
+      where.tenantId = tenantId
     if (dto.userName !== undefined && dto.userName !== '')
       where.userName = Like(`%${dto.userName}%`)
     if (dto.module !== undefined && dto.module !== '')
@@ -49,14 +55,21 @@ export class OperateLogService {
     return { list: list.map(item => this.toVo(item)), total }
   }
 
-  /** 删除单条（物理删除；幂等，不存在的 id 静默通过） */
+  /** 删除单条（物理删除；非平台全量视角下按租户隔离，防跨租户删日志） */
   async remove(id: string): Promise<void> {
+    const tenantId = requestContext.tenantId
+    const isPlatformViewAll = requestContext.isPlatformAdmin && tenantId === PLATFORM_TENANT_ID
+    if (tenantId && !isPlatformViewAll) {
+      await this.logRepository.delete({ id, tenantId })
+      return
+    }
     await this.logRepository.delete(id)
   }
 
   private toVo(entity: OperateLogEntity): OperateLogVo {
     return {
       id: entity.id,
+      tenantId: entity.tenantId ?? null,
       userId: entity.userId,
       userName: entity.userName,
       module: entity.module,

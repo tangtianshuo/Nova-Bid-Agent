@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@jest/globals'
 
+import { PLATFORM_TENANT_ID } from '../../../common/constants/tenant.constants'
 import type { PostEntity } from '../entities/post.entity'
 import { SystemErrorCode } from '../error-codes'
 import { PostService } from './post.service'
@@ -22,7 +23,7 @@ function matches(row: unknown, where: Record<string, unknown> | undefined): bool
 }
 
 function makeService(options: { posts?: PostRow[] } = {}) {
-  const posts: PostRow[] = (options.posts ?? []).map(row => ({ ...row }))
+  const posts: PostRow[] = (options.posts ?? []).map(row => ({ tenantId: PLATFORM_TENANT_ID, ...row }))
   const userPostDeleted: Record<string, unknown>[] = []
   const postRepository = {
     findOne: ({ where }: { where: Record<string, unknown> }) =>

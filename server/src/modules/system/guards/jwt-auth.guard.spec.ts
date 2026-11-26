@@ -1,8 +1,9 @@
 import { describe, expect, it, jest } from '@jest/globals'
 import type { ExecutionContext } from '@nestjs/common'
-import { UnauthorizedException } from '@nestjs/common'
+import { ForbiddenException, UnauthorizedException } from '@nestjs/common'
 
 import { JwtAuthGuard } from './jwt-auth.guard'
+import { PLATFORM_TENANT_ID } from '../../../common/constants/tenant.constants'
 import { requestContext } from '../../../common/context/request-context'
 import type { AuthUser } from '../../../common/decorators/current-user.decorator'
 import type { AuthService } from '../auth/auth.service'
@@ -83,13 +84,42 @@ describe('JwtAuthGuard', () => {
     await expect(guard.canActivate(context)).rejects.toThrow(UnauthorizedException)
   })
 
-  it('校验通过应挂载当前用户并激活审计上下文', async () => {
+  it('校验通过应挂载当前用户并激活审计与租户上下文', async () => {
     const setUserIdSpy = jest.spyOn(requestContext, 'setUserId').mockImplementation(() => undefined)
+    const setTenantSpy = jest.spyOn(requestContext, 'setTenantContext').mockImplementation(() => undefined)
     const { guard, request } = makeGuard({ activeUser: { id: 'u1', username: 'admin', status: true } })
     const context = makeContext({ public: false, request })
     await expect(guard.canActivate(context)).resolves.toBe(true)
-    expect(request.user).toEqual({ id: 'u1', username: 'admin' } satisfies AuthUser)
+    expect(request.user).toEqual({
+      id: 'u1',
+      username: 'admin',
+      tenantId: PLATFORM_TENANT_ID,
+      userTenantId: PLATFORM_TENANT_ID,
+      isPlatformAdmin: true,
+    } satisfies AuthUser)
     expect(setUserIdSpy).toHaveBeenCalledWith('u1')
+    expect(setTenantSpy).toHaveBeenCalled()
     setUserIdSpy.mockRestore()
+    setTenantSpy.mockRestore()
+  })
+
+  it('非平台租户用户携带 X-Tenant-Id 请求头应抛 403', async () => {
+    const { guard, authService } = makeGuard({ activeUser: null })
+    authService.getActiveUserById.mockResolvedValue({
+      id: 'u2',
+      username: 'tenant-user',
+      tenantId: '00000000-0000-4000-8000-000000000099',
+      status: true,
+    } as never)
+    const context = makeContext({
+      public: false,
+      request: {
+        headers: {
+          authorization: 'Bearer t',
+          'x-tenant-id': PLATFORM_TENANT_ID,
+        },
+      },
+    })
+    await expect(guard.canActivate(context)).rejects.toThrow(ForbiddenException)
   })
 })

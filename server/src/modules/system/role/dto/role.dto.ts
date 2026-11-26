@@ -10,6 +10,7 @@ import {
   ArrayUnique,
   IsArray,
   IsBoolean,
+  IsEnum,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -21,6 +22,7 @@ import {
   Min,
 } from 'class-validator'
 
+import { DataScopeType } from '../../../../common/data-scope/data-scope.constants'
 import { PageParamDto } from '../../../../common/dto/page.dto'
 
 /** 角色列表出参 */
@@ -30,6 +32,7 @@ export interface RoleVo {
   code: string
   sort: number
   status: boolean
+  dataScope?: DataScopeType
   remark: string | null
   createTime: Date
 }
@@ -73,6 +76,11 @@ export class RoleCreateDto {
   @Max(9999)
   sort?: number
 
+  @ApiPropertyOptional({ description: '数据范围权限（1全部 / 2本部门及以下 / 3仅本部门 / 4仅本人）', enum: DataScopeType })
+  @IsOptional()
+  @IsEnum(DataScopeType)
+  dataScope?: DataScopeType
+
   @ApiPropertyOptional({ description: '备注' })
   @IsOptional()
   @IsString()
@@ -101,6 +109,11 @@ export class RoleUpdateDto {
   @Min(0)
   @Max(9999)
   sort?: number
+
+  @ApiPropertyOptional({ description: '数据范围权限（1全部 / 2本部门及以下 / 3仅本部门 / 4仅本人）', enum: DataScopeType })
+  @IsOptional()
+  @IsEnum(DataScopeType)
+  dataScope?: DataScopeType
 
   @ApiPropertyOptional({ description: '备注' })
   @IsOptional()
