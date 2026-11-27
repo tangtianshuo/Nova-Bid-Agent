@@ -130,6 +130,31 @@ describe('LlmService（通用 OpenAI 兼容网关调用）', () => {
     expect(res.data.products[0].name).toBeTruthy()
   })
 
+  it('无 API Key 且开启 ai.mockEnabled 时招标解析返回包含 scoringCriteria 与 darkBidStyleSuggestion 的结构化 JSON', async () => {
+    const fetchMock = jest.fn(() => Promise.reject(new Error('should not call fetch')))
+    global.fetch = fetchMock
+
+    const service = new LlmService(createConfig('', true))
+    const res = await service.generateStructuredJson<{
+      tenderRequirements: string
+      bidComposition: string
+      scoringCriteria: { id: string, category: string, item: string, maxScore: number, detail: string }[]
+      darkBidStyleSuggestion: { darkBidMode: boolean }
+    }>({
+      tenantId: 'tenant-mock',
+      messages: [
+        { role: 'system', content: '请输出 JSON，包含 scoringCriteria 与 darkBidStyleSuggestion' },
+        { role: 'user', content: '请解析以下招标文件内容并抽取评分标准' },
+      ],
+    })
+
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(res.data.tenderRequirements).toBeTruthy()
+    expect(res.data.bidComposition).toBeTruthy()
+    expect(res.data.scoringCriteria.length).toBeGreaterThanOrEqual(3)
+    expect(res.data.darkBidStyleSuggestion.darkBidMode).toBe(true)
+  })
+
   it('无 API Key 且关闭 ai.mockEnabled 时抛出未配置密钥错误', async () => {
     const service = new LlmService(createConfig('', false))
     await expect(service.chatCompletion({

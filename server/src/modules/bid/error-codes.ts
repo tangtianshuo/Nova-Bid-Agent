@@ -9,7 +9,10 @@ import { ErrorCode } from '../../common/errors/error-code'
 /**
  * bid 模块（模块段 004）分域错误码。
  *
- * 子域划分：001 标书项目；数值 = 4 × 10^8 + 1 × 10^5 + 序号（400100xxx）。
+ * 子域划分：
+ * - 001 标书项目（400100xxx）
+ * - 002 投标方案（400200xxx）
+ * - 003 暗标样式方案（400300xxx）
  */
 export const BidErrorCode = {
   /** 标书项目不存在（跨租户按 id 访问同样返回此码，不泄露他租户数据存在性） */
@@ -20,4 +23,20 @@ export const BidErrorCode = {
   AI_GENERATE_FAILED: new ErrorCode(400100002, 'AI 生成标书大纲失败，已自动退还预扣积分'),
   /** 当前套餐未开启高级导出功能 */
   FEATURE_EXPORT_DISABLED: new ErrorCode(400100003, '当前套餐未开启高级导出功能，请升级套餐'),
+  /** 触发招标文件解析前至少需上传一份文件 */
+  TENDER_FILES_REQUIRED: new ErrorCode(400100004, '请先上传至少一份招标文件、清单或图纸后再发起解析'),
+  /** 当前项目已有招标文件解析任务正在执行 */
+  TENDER_PARSE_IN_PROGRESS: new ErrorCode(400100005, '该项目正在解析招标文件，请稍候完成后重试'),
+
+  /** 投标方案不存在（跨租户或超出数据权限范围统一返回此码） */
+  PROPOSAL_NOT_EXISTS: new ErrorCode(400200000, '投标方案不存在'),
+  /** 关联的企业知识库素材不存在或不属于当前租户 */
+  PROPOSAL_KB_ASSET_FORBIDDEN: new ErrorCode(400200001, '所选企业知识库素材不存在或无权引用'),
+  /** 关联的上传文件不存在、未就绪或不属于当前租户 */
+  PROPOSAL_FILE_ASSET_FORBIDDEN: new ErrorCode(400200002, '所选文件不存在、尚未上传完成或无权访问'),
+
+  /** 暗标样式方案不存在 */
+  STYLE_PRESET_NOT_EXISTS: new ErrorCode(400300000, '暗标样式方案不存在'),
+  /** 同租户下样式方案名称重复 */
+  STYLE_PRESET_NAME_DUPLICATE: new ErrorCode(400300001, '本租户下已存在同名样式方案'),
 } as const

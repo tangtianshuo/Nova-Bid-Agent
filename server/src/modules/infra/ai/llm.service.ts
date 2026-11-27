@@ -316,6 +316,48 @@ export class LlmService {
   private buildMockContent(options: LlmChatOptions): string {
     const combined = options.messages.map(m => m.content).join('\n')
     if (options.responseFormatJson) {
+      if (combined.includes('scoringCriteria') || combined.includes('招标')) {
+        return JSON.stringify({
+          tenderRequirements: '1. 本项目技术标采用暗标评审，严禁出现投标人名称、公章、人员姓名等任何标识信息；\n2. 施工组织设计须完整覆盖总体部署、质量安全文明施工、进度保障及重点难点应对；\n3. 须按招标要求配备主要施工机械设备、检测仪器及劳动力投入计划。',
+          bidComposition: '第一章 工程概况与施工总体部署\n第二章 主要施工技术方案与工艺措施\n第三章 工程质量保证体系与创优措施\n第四章 安全生产与文明施工保障措施\n第五章 施工进度计划与工期保证措施\n第六章 主要资源投入计划（机械、仪器、劳动力）',
+          scoringCriteria: [
+            {
+              id: 'sc-1',
+              category: '施工组织设计',
+              item: '总体施工部署与重难点应对方案',
+              maxScore: 20,
+              detail: '施工总体思路清晰、流水段划分合理、针对工程重难点提出切实可行的专项措施得 16-20 分。',
+            },
+            {
+              id: 'sc-2',
+              category: '质量安全保障',
+              item: '质量管理体系与安全文明施工措施',
+              maxScore: 15,
+              detail: '质量控制点明确、检验批与隐蔽工程验收流程完整，绿色环保及扬尘治理措施到位得 12-15 分。',
+            },
+            {
+              id: 'sc-3',
+              category: '进度与资源投入',
+              item: '施工进度计划、机械设备及劳动力配置',
+              maxScore: 15,
+              detail: '关键线路明确、工期纠偏措施有效，拟投入机械仪器及劳动力与工程量清单匹配得 12-15 分。',
+            },
+          ],
+          boqSummary: '工程量清单涵盖土石方工程、主体结构及配套管网安装等主要分部分项工程，重点关注大宗材料供应与关键节点资源峰值调度。',
+          drawingSummary: '施工图纸包含总平面布置图、主体建筑结构详图及机电管线综合图，需重点落实场内临时道路与管线交叉施工保护。',
+          darkBidStyleSuggestion: {
+            darkBidMode: true,
+            bwImages: true,
+            stripSpaces: true,
+            noSubject: true,
+            includeHeader: false,
+            includeFooterPageNo: true,
+            bodyFont: 'SimSun',
+            bodyFontSizePt: 12,
+            marginMm: { top: 25.4, bottom: 25.4, left: 31.8, right: 31.8 },
+          },
+        })
+      }
       if (combined.includes('产品')) {
         return JSON.stringify({
           products: [

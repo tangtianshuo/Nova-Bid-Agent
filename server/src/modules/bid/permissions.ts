@@ -2,7 +2,7 @@
  * 作者: Antigravity
  * 创建: 2026-11-25
  *
- * 描述: bid 模块权限点代码注册表（5 项，全部为租户可见权限，接入启动期多模块聚合）
+ * 描述: bid 模块权限点代码注册表（8 项，全部为租户可见权限，接入启动期多模块聚合）
  */
 import type { PermissionPoint } from '../system/permissions'
 
@@ -12,6 +12,9 @@ export const BID_PERMISSION_CODES = {
   PROJECT_UPDATE: 'bid:project:update',
   PROJECT_DELETE: 'bid:project:delete',
   PROJECT_GENERATE: 'bid:project:generate',
+  PROPOSAL_MANAGE: 'bid:proposal:manage',
+  TENDER_PARSE: 'bid:tender:parse',
+  STYLE_MANAGE: 'bid:style:manage',
 } as const
 
 /** bid 模块注册名（须与权限串首段严格一致） */
@@ -24,4 +27,7 @@ export const BID_PERMISSIONS: readonly PermissionPoint[] = [
   { code: BID_PERMISSION_CODES.PROJECT_UPDATE, label: '标书项目修改' },
   { code: BID_PERMISSION_CODES.PROJECT_DELETE, label: '标书项目删除' },
   { code: BID_PERMISSION_CODES.PROJECT_GENERATE, label: 'AI 生成标书大纲' },
+  { code: BID_PERMISSION_CODES.PROPOSAL_MANAGE, label: '投标方案管理' },
+  { code: BID_PERMISSION_CODES.TENDER_PARSE, label: '招标文件 AI 解析' },
+  { code: BID_PERMISSION_CODES.STYLE_MANAGE, label: '暗标样式方案管理' },
 ]
