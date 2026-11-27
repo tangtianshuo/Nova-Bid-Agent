@@ -223,4 +223,212 @@ describe('BidTaskHandler（bid.tender.parse）', () => {
     expect(project.parseStatus).toBe('failed')
     expect(project.parseErrorMessage).toContain('S3 对象读取超时')
   })
+
+  it('handleOutlineGenerate 调用 BidOutlineAgent 替换章节树并核销积分', async () => {
+    const project: Partial<BidProjectEntity> = { id: 'proj-1', tenantId: TENANT_A, title: '农田项目', projectType: 'engineering', scoringCriteria: [] }
+    const proposal: Partial<BidProposalEntity> = { id: 'prop-1', tenantId: TENANT_A, projectId: 'proj-1', targetPages: 50, outlineStrategy: 'merged' }
+    const savedChapters: unknown[] = []
+    const chapterRepo = {
+      find: jest.fn(() => Promise.resolve([])),
+      softRemove: jest.fn(() => Promise.resolve([])),
+      create: (d: unknown) => d,
+      save: jest.fn((list: unknown[]) => {
+        savedChapters.push(...list)
+        return Promise.resolve(list)
+      }),
+    }
+    const outlineAgent = {
+      generateOutline: jest.fn(() => Promise.resolve([
+        { id: 'c1', parentId: null, level: 1, sortOrder: 1, numbering: '1', title: '工程概况', scoringPointRefs: [], targetPages: 10, targetWords: 5000 },
+        { id: 'c2', parentId: 'c1', level: 2, sortOrder: 1, numbering: '1.1', title: '项目背景', scoringPointRefs: [], targetPages: 10, targetWords: 5000 },
+      ])),
+    }
+    const chapterService = { recalculateProposalStats: jest.fn(() => Promise.resolve()) }
+
+    const handler = new BidTaskHandler(
+      { findOne: jest.fn(() => Promise.resolve(project)), save: jest.fn() } as never,
+      { findOne: jest.fn(() => Promise.resolve(proposal)), save: jest.fn((p: unknown) => Promise.resolve(p)) } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      { registerHandler: jest.fn() } as never,
+      chapterRepo as never,
+      {} as never,
+      outlineAgent as never,
+      undefined,
+      chapterService as never,
+    )
+
+    const res = await handler.handleOutlineGenerate(
+      {
+        taskId: 'task-o1',
+        taskType: 'bid.outline.generate',
+        tenantId: TENANT_A,
+        operatorId: 'u1',
+        planTier: 'pro',
+        creditReservationId: null,
+        traceId: 't-o1',
+        payload: { proposalId: 'prop-1', strategy: 'merged', targetPages: 50 },
+      },
+      createHelpers(),
+    )
+
+    expect(savedChapters).toHaveLength(2)
+    expect(chapterService.recalculateProposalStats).toHaveBeenCalledWith('prop-1', TENANT_A)
+    expect(res.resultSummary).toMatchObject({ proposalId: 'prop-1', chapterCount: 2 })
+  })
+
+  it('handleChapterGenerate 逐片推送 SSE chunk 并生成版本；抛错时恢复章节非 generating 状态', async () => {
+    const project: Partial<BidProjectEntity> = { id: 'proj-1', tenantId: TENANT_A, title: '农田', projectType: 'engineering', scoringCriteria: [] }
+    const proposal: Partial<BidProposalEntity> = { id: 'prop-1', tenantId: TENANT_A, projectId: 'proj-1', targetPages: 50, styleConfig: DEFAULT_BID_STYLE_CONFIG, linkedKbDocIds: [], linkedKbProductIds: [] }
+    const chapter = {
+      id: 'ch-1',
+      tenantId: TENANT_A,
+      proposalId: 'prop-1',
+      numbering: '1.1',
+      title: '施工准备',
+      scoringPointRefs: [],
+      targetWords: 1000,
+      actualWords: 0,
+      status: 'generating' as string,
+      currentVersion: 0,
+    }
+    const versions: unknown[] = []
+    const helpers = createHelpers()
+    const writerAgent = {
+      writeChapter: jest.fn(async (ctx: { onDelta?: (d: string) => Promise<void> | void }) => {
+        if (ctx.onDelta)
+          await ctx.onDelta('流式片段A')
+        return {
+          writingIdea: '思路',
+          contentMarkdown: '流式片段A',
+          contentHtml: '<p>流式片段A</p>',
+          contentJson: { type: 'doc', content: [] },
+          wordCount: 5,
+          ragCitations: [],
+          promptSnapshot: {},
+        }
+      }),
+    }
+    const chapterService = { recalculateProposalStats: jest.fn(() => Promise.resolve()) }
+
+    const handler = new BidTaskHandler(
+      { findOne: jest.fn(() => Promise.resolve(project)), save: jest.fn() } as never,
+      { findOne: jest.fn(() => Promise.resolve(proposal)), save: jest.fn() } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      { registerHandler: jest.fn() } as never,
+      { findOne: jest.fn(() => Promise.resolve(chapter)), save: jest.fn((c: unknown) => Promise.resolve(c)) } as never,
+      {
+        create: (d: unknown) => d,
+        save: jest.fn((v: unknown) => {
+          versions.push(v)
+          return Promise.resolve(v)
+        }),
+      } as never,
+      undefined,
+      writerAgent as never,
+      chapterService as never,
+    )
+
+    await handler.handleChapterGenerate(
+      {
+        taskId: 'task-c1',
+        taskType: 'bid.chapter.generate',
+        tenantId: TENANT_A,
+        operatorId: 'u1',
+        planTier: 'pro',
+        creditReservationId: null,
+        traceId: 't-c1',
+        payload: { proposalId: 'prop-1', chapterId: 'ch-1' },
+      },
+      helpers,
+    )
+
+    expect(chapter.status).toBe('generated')
+    expect(chapter.currentVersion).toBe(1)
+    expect(versions).toHaveLength(1)
+    expect(helpers.reportProgress).toHaveBeenCalledWith(expect.any(Number), expect.any(String), '流式片段A')
+
+    // 异常场景：恢复状态避免永久卡死 generating
+    writerAgent.writeChapter.mockRejectedValueOnce(new Error('LLM 限流'))
+    chapter.status = 'generating'
+    await expect(
+      handler.handleChapterGenerate(
+        {
+          taskId: 'task-c2',
+          taskType: 'bid.chapter.generate',
+          tenantId: TENANT_A,
+          operatorId: 'u1',
+          planTier: 'pro',
+          creditReservationId: null,
+          traceId: 't-c2',
+          payload: { proposalId: 'prop-1', chapterId: 'ch-1' },
+        },
+        helpers,
+      ),
+    ).rejects.toThrow('LLM 限流')
+    expect(chapter.status).not.toBe('generating')
+  })
+
+  it('handleProposalGenerateAll 共 2 章在第 2 章失败时，第 1 章已落库并分步核销 1 次，第 2 章回落 pending', async () => {
+    const project: Partial<BidProjectEntity> = { id: 'proj-1', tenantId: TENANT_A, title: '农田', projectType: 'engineering', scoringCriteria: [] }
+    const proposal: Partial<BidProposalEntity> = { id: 'prop-1', tenantId: TENANT_A, projectId: 'proj-1', targetPages: 50, styleConfig: DEFAULT_BID_STYLE_CONFIG, linkedKbDocIds: [], linkedKbProductIds: [] }
+    const ch1 = { id: 'ch-1', tenantId: TENANT_A, proposalId: 'prop-1', parentId: null, numbering: '1', title: '章1', scoringPointRefs: [], targetWords: 1000, actualWords: 0, status: 'pending' as string, currentVersion: 0 }
+    const ch2 = { id: 'ch-2', tenantId: TENANT_A, proposalId: 'prop-1', parentId: null, numbering: '2', title: '章2', scoringPointRefs: [], targetWords: 1000, actualWords: 0, status: 'pending' as string, currentVersion: 0 }
+    const helpers = createHelpers()
+    let callIdx = 0
+    const writerAgent = {
+      writeChapter: jest.fn(() => {
+        callIdx += 1
+        if (callIdx === 2)
+          return Promise.reject(new Error('第2章超时'))
+        return Promise.resolve({
+          writingIdea: '思路',
+          contentMarkdown: '章1正文',
+          contentHtml: '<p>章1正文</p>',
+          contentJson: { type: 'doc', content: [] },
+          wordCount: 4,
+          ragCitations: [],
+          promptSnapshot: {},
+        })
+      }),
+    }
+    const chapterService = { recalculateProposalStats: jest.fn(() => Promise.resolve()) }
+
+    const handler = new BidTaskHandler(
+      { findOne: jest.fn(() => Promise.resolve(project)), save: jest.fn() } as never,
+      { findOne: jest.fn(() => Promise.resolve(proposal)), save: jest.fn() } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      { registerHandler: jest.fn() } as never,
+      { find: jest.fn(() => Promise.resolve([ch1, ch2])), save: jest.fn((c: unknown) => Promise.resolve(c)) } as never,
+      { create: (d: unknown) => d, save: jest.fn((v: unknown) => Promise.resolve(v)) } as never,
+      undefined,
+      writerAgent as never,
+      chapterService as never,
+    )
+
+    await expect(
+      handler.handleProposalGenerateAll(
+        {
+          taskId: 'task-all-1',
+          taskType: 'bid.proposal.generate_all',
+          tenantId: TENANT_A,
+          operatorId: 'u1',
+          planTier: 'pro',
+          creditReservationId: 'res-1',
+          traceId: 't-all-1',
+          payload: { proposalId: 'prop-1', onlyPending: true },
+        },
+        helpers,
+      ),
+    ).rejects.toThrow('第2章超时')
+
+    expect(ch1.status).toBe('generated')
+    expect(ch2.status).toBe('pending')
+    expect(helpers.settlePartialCredits).toHaveBeenCalledTimes(1)
+  })
 })

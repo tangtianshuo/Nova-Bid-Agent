@@ -2,9 +2,9 @@
  * 作者: Antigravity
  * 创建: 2026-11-27
  *
- * 描述: AI 编标 Worker 异步任务处理器：承载 bid.tender.parse（招标文件/清单/图纸解析、结构化评分标准与暗标排版格式抽取）
+ * 描述: AI 编标 Worker 异步任务处理器：承载招标文件解析（M6）、量化目录生成、单章流式写作与全篇一键分章生成（M7）
  */
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common'
+import { Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
 import type { Repository } from 'typeorm'
 
@@ -17,13 +17,21 @@ import type {
   TenantJobContext,
 } from '../../infra/task/task.types'
 import { TenantTaskService } from '../../infra/task/tenant-task.service'
+import { BidOutlineAgent } from '../agent/orchestrator/bid-outline.agent'
+import { BidWriterAgent } from '../agent/orchestrator/bid-writer.agent'
 import {
+  BID_CHAPTER_GENERATE_CREDITS,
+  BID_OUTLINE_GENERATE_CREDITS,
   BID_TASK_TYPES,
   BID_TENDER_PARSE_ESTIMATED_CREDITS,
   mergeBidStyleConfig,
+  type BidOutlineStrategy,
   type BidScoringCriterion,
   type BidStyleConfig,
 } from '../bid.constants'
+import { BidChapterService } from '../chapter/bid-chapter.service'
+import { BidChapterVersionEntity } from '../entities/bid-chapter-version.entity'
+import { BidChapterEntity } from '../entities/bid-chapter.entity'
 import { BidProjectEntity } from '../entities/bid-project.entity'
 import { BidProposalEntity } from '../entities/bid-proposal.entity'
 
@@ -31,6 +39,24 @@ export interface BidTenderParsePayload extends Record<string, unknown> {
   projectId: string
   proposalId?: string
   extractDarkBidStyle?: boolean
+}
+
+export interface BidOutlineGeneratePayload extends Record<string, unknown> {
+  proposalId: string
+  strategy?: BidOutlineStrategy
+  targetPages?: number
+}
+
+export interface BidChapterGeneratePayload extends Record<string, unknown> {
+  proposalId: string
+  chapterId: string
+  customInstruction?: string
+  rewrite?: boolean
+}
+
+export interface BidProposalGenerateAllPayload extends Record<string, unknown> {
+  proposalId: string
+  onlyPending?: boolean
 }
 
 interface RawTenderExtraction {
@@ -61,6 +87,18 @@ export class BidTaskHandler implements OnModuleInit {
     private readonly docParser: DocumentParserService,
     private readonly llmService: LlmService,
     private readonly taskService: TenantTaskService,
+    @Optional()
+    @InjectRepository(BidChapterEntity)
+    private readonly chapterRepo?: Repository<BidChapterEntity>,
+    @Optional()
+    @InjectRepository(BidChapterVersionEntity)
+    private readonly versionRepo?: Repository<BidChapterVersionEntity>,
+    @Optional()
+    private readonly outlineAgent?: BidOutlineAgent,
+    @Optional()
+    private readonly writerAgent?: BidWriterAgent,
+    @Optional()
+    private readonly chapterService?: BidChapterService,
   ) {}
 
   onModuleInit(): void {
@@ -68,9 +106,21 @@ export class BidTaskHandler implements OnModuleInit {
       BID_TASK_TYPES.TENDER_PARSE,
       (ctx, helpers) => this.handleTenderParse(ctx, helpers),
     )
+    this.taskService.registerHandler<BidOutlineGeneratePayload>(
+      BID_TASK_TYPES.OUTLINE_GENERATE,
+      (ctx, helpers) => this.handleOutlineGenerate(ctx, helpers),
+    )
+    this.taskService.registerHandler<BidChapterGeneratePayload>(
+      BID_TASK_TYPES.CHAPTER_GENERATE,
+      (ctx, helpers) => this.handleChapterGenerate(ctx, helpers),
+    )
+    this.taskService.registerHandler<BidProposalGenerateAllPayload>(
+      BID_TASK_TYPES.PROPOSAL_GENERATE_ALL,
+      (ctx, helpers) => this.handleProposalGenerateAll(ctx, helpers),
+    )
   }
 
-  /** 解析招标/清单/图纸 → 汇总原文 Markdown → LLM 抽取评分标准与暗标格式建议 → 回写项目/方案 */
+  /** M6：解析招标/清单/图纸 → 汇总原文 Markdown → LLM 抽取评分标准与暗标格式建议 → 回写项目/方案 */
   async handleTenderParse(
     ctx: TenantJobContext<BidTenderParsePayload>,
     helpers: TaskExecutionHelpers,
@@ -181,6 +231,295 @@ export class BidTaskHandler implements OnModuleInit {
       project.parseErrorMessage = message.slice(0, 1000)
       await this.projectRepo.save(project)
       throw err
+    }
+  }
+
+  /** M7 Step 3：调用 BidOutlineAgent 规划并细化量化目录树，替换方案章节并核销积分 */
+  async handleOutlineGenerate(
+    ctx: TenantJobContext<BidOutlineGeneratePayload>,
+    helpers: TaskExecutionHelpers,
+  ): Promise<TaskHandlerResult> {
+    if (!this.chapterRepo || !this.outlineAgent)
+      throw new Error('BidOutlineAgent 未就绪')
+
+    const { proposalId } = ctx.payload
+    const proposal = await this.proposalRepo.findOne({ where: { id: proposalId, tenantId: ctx.tenantId } })
+    if (!proposal)
+      return { resultSummary: { proposalId, skipped: true } }
+
+    const project = await this.projectRepo.findOne({ where: { id: proposal.projectId, tenantId: ctx.tenantId } })
+    if (!project)
+      return { resultSummary: { proposalId, skipped: true } }
+
+    await helpers.reportProgress(20, '正在调用目录规划 Agent 生成一级目录与 A~E 权重配页')
+    const strategy = ctx.payload.strategy ?? proposal.outlineStrategy ?? 'merged'
+    const targetPages = ctx.payload.targetPages ?? proposal.targetPages ?? 100
+
+    const generatedNodes = await this.outlineAgent.generateOutline(
+      { tenantId: ctx.tenantId, projectId: project.id, proposalId: proposal.id },
+      {
+        projectTitle: project.title,
+        projectType: project.projectType ?? 'engineering',
+        strategy,
+        targetPages,
+        tenderRequirements: project.tenderRequirements,
+        bidComposition: project.bidComposition,
+        boqSummary: project.boqSummary,
+        scoringCriteria: project.scoringCriteria ?? [],
+      },
+    )
+
+    await helpers.reportProgress(80, `正在落库 ${generatedNodes.length} 个量化目录节点`)
+    const existing = await this.chapterRepo.find({ where: { tenantId: ctx.tenantId, proposalId: proposal.id } })
+    if (existing.length > 0)
+      await this.chapterRepo.softRemove(existing)
+
+    const entities = generatedNodes.map(node =>
+      this.chapterRepo!.create({
+        id: node.id,
+        tenantId: ctx.tenantId,
+        proposalId: proposal.id,
+        parentId: node.parentId,
+        level: node.level,
+        sortOrder: node.sortOrder,
+        numbering: node.numbering,
+        title: node.title,
+        scoringPointRefs: node.scoringPointRefs,
+        writingIdea: null,
+        targetPages: node.targetPages,
+        targetWords: node.targetWords,
+        actualWords: 0,
+        contentHtml: null,
+        contentJson: null,
+        status: 'pending',
+        currentVersion: 0,
+        lastTaskId: ctx.taskId,
+      }),
+    )
+    await this.chapterRepo.save(entities)
+
+    proposal.outlineStrategy = strategy
+    proposal.targetPages = targetPages
+    proposal.stage = 'step3_outline'
+    await this.proposalRepo.save(proposal)
+    await this.chapterService?.recalculateProposalStats(proposal.id, ctx.tenantId)
+
+    return {
+      resultSummary: {
+        proposalId: proposal.id,
+        chapterCount: entities.length,
+        targetPages,
+      },
+      actualCredits: BID_OUTLINE_GENERATE_CREDITS,
+    }
+  }
+
+  /** M7 Step 4：单章 RAG 融合 + 两阶段思路/流式写作，逐片推流 SSE，异常强制回落章状态 */
+  async handleChapterGenerate(
+    ctx: TenantJobContext<BidChapterGeneratePayload>,
+    helpers: TaskExecutionHelpers,
+  ): Promise<TaskHandlerResult> {
+    if (!this.chapterRepo || !this.versionRepo || !this.writerAgent)
+      throw new Error('BidWriterAgent 未就绪')
+
+    const { proposalId, chapterId, customInstruction, rewrite = true } = ctx.payload
+    const chapter = await this.chapterRepo.findOne({ where: { id: chapterId, proposalId, tenantId: ctx.tenantId } })
+    if (!chapter)
+      return { resultSummary: { chapterId, skipped: true } }
+
+    const proposal = await this.proposalRepo.findOne({ where: { id: proposalId, tenantId: ctx.tenantId } })
+    const project = proposal
+      ? await this.projectRepo.findOne({ where: { id: proposal.projectId, tenantId: ctx.tenantId } })
+      : null
+    if (!proposal || !project)
+      return { resultSummary: { chapterId, skipped: true } }
+
+    const fallbackStatus = (chapter.actualWords ?? 0) > 0 ? 'edited' : 'pending'
+    chapter.status = 'generating'
+    chapter.lastTaskId = ctx.taskId
+    await this.chapterRepo.save(chapter)
+
+    try {
+      await helpers.reportProgress(15, `正在检索企业知识库并规划「${chapter.title}」编写思路`)
+      const matchedCriteria = (chapter.scoringPointRefs ?? []).length > 0
+        ? (project.scoringCriteria ?? []).filter(c => chapter.scoringPointRefs.includes(c.id))
+        : (project.scoringCriteria ?? []).slice(0, 3)
+
+      let streamedChars = 0
+      const written = await this.writerAgent.writeChapter(
+        {
+          tenantId: ctx.tenantId,
+          projectId: project.id,
+          proposalId: proposal.id,
+          onDelta: async (delta) => {
+            streamedChars += delta.length
+            const pct = Math.min(90, 25 + Math.round((streamedChars / Math.max(300, chapter.targetWords)) * 60))
+            await helpers.reportProgress(pct, `正在流式撰写「${chapter.title}」`, delta)
+          },
+        },
+        {
+          projectTitle: project.title,
+          projectType: project.projectType ?? 'engineering',
+          chapterTitle: chapter.title,
+          chapterNumbering: chapter.numbering,
+          targetWords: chapter.targetWords,
+          totalPages: proposal.targetPages,
+          styleConfig: mergeBidStyleConfig(proposal.styleConfig),
+          tenderRequirements: project.tenderRequirements,
+          boqSummary: project.boqSummary,
+          scoringCriteria: matchedCriteria,
+          linkedKbDocIds: proposal.linkedKbDocIds ?? [],
+          linkedKbProductIds: proposal.linkedKbProductIds ?? [],
+          existingWritingIdea: rewrite ? null : chapter.writingIdea,
+          customInstruction,
+        },
+      )
+
+      chapter.writingIdea = written.writingIdea
+      chapter.contentHtml = written.contentHtml
+      chapter.contentJson = written.contentJson
+      chapter.actualWords = written.wordCount
+      chapter.status = 'generated'
+      chapter.currentVersion = (chapter.currentVersion ?? 0) + 1
+      await this.chapterRepo.save(chapter)
+
+      await this.versionRepo.save(
+        this.versionRepo.create({
+          tenantId: ctx.tenantId,
+          chapterId: chapter.id,
+          proposalId: proposal.id,
+          versionNo: chapter.currentVersion,
+          source: rewrite && chapter.currentVersion > 1 ? 'ai_rewrite' : 'ai_generate',
+          contentHtml: written.contentHtml,
+          contentJson: written.contentJson,
+          wordCount: written.wordCount,
+          ragCitations: written.ragCitations,
+          promptSnapshot: written.promptSnapshot,
+        }),
+      )
+
+      await this.chapterService?.recalculateProposalStats(proposal.id, ctx.tenantId)
+      return {
+        resultSummary: {
+          chapterId: chapter.id,
+          versionNo: chapter.currentVersion,
+          wordCount: written.wordCount,
+          ragCitationCount: written.ragCitations.length,
+        },
+        actualCredits: BID_CHAPTER_GENERATE_CREDITS,
+      }
+    }
+    catch (err) {
+      chapter.status = fallbackStatus
+      await this.chapterRepo.save(chapter)
+      throw err
+    }
+  }
+
+  /** M7 Step 4：全篇一键生成（每完成一章立即落库 + 分步核销积分，中途失败已写章保留、余量积分自动退还） */
+  async handleProposalGenerateAll(
+    ctx: TenantJobContext<BidProposalGenerateAllPayload>,
+    helpers: TaskExecutionHelpers,
+  ): Promise<TaskHandlerResult> {
+    if (!this.chapterRepo || !this.versionRepo || !this.writerAgent)
+      throw new Error('BidWriterAgent 未就绪')
+
+    const { proposalId, onlyPending = true } = ctx.payload
+    const proposal = await this.proposalRepo.findOne({ where: { id: proposalId, tenantId: ctx.tenantId } })
+    const project = proposal
+      ? await this.projectRepo.findOne({ where: { id: proposal.projectId, tenantId: ctx.tenantId } })
+      : null
+    if (!proposal || !project)
+      return { resultSummary: { proposalId, skipped: true } }
+
+    const allChapters = await this.chapterRepo.find({
+      where: { tenantId: ctx.tenantId, proposalId: proposal.id },
+      order: { level: 'ASC', sortOrder: 'ASC' },
+    })
+    const parentIds = new Set(allChapters.map(c => c.parentId).filter(Boolean))
+    const leaves = allChapters.filter(c => !parentIds.has(c.id))
+    const targets = onlyPending ? leaves.filter(c => c.status === 'pending') : leaves
+
+    let completedCount = 0
+    for (let idx = 0; idx < targets.length; idx++) {
+      const chapter = targets[idx]
+      const fallbackStatus = (chapter.actualWords ?? 0) > 0 ? 'edited' : 'pending'
+      chapter.status = 'generating'
+      chapter.lastTaskId = ctx.taskId
+      await this.chapterRepo.save(chapter)
+
+      const baseProgress = Math.round((idx / Math.max(1, targets.length)) * 90)
+      await helpers.reportProgress(baseProgress, `正在撰写第 ${idx + 1}/${targets.length} 节：${chapter.title}`)
+
+      try {
+        const matchedCriteria = (chapter.scoringPointRefs ?? []).length > 0
+          ? (project.scoringCriteria ?? []).filter(c => chapter.scoringPointRefs.includes(c.id))
+          : (project.scoringCriteria ?? []).slice(0, 3)
+
+        const written = await this.writerAgent.writeChapter(
+          { tenantId: ctx.tenantId, projectId: project.id, proposalId: proposal.id },
+          {
+            projectTitle: project.title,
+            projectType: project.projectType ?? 'engineering',
+            chapterTitle: chapter.title,
+            chapterNumbering: chapter.numbering,
+            targetWords: chapter.targetWords,
+            totalPages: proposal.targetPages,
+            styleConfig: mergeBidStyleConfig(proposal.styleConfig),
+            tenderRequirements: project.tenderRequirements,
+            boqSummary: project.boqSummary,
+            scoringCriteria: matchedCriteria,
+            linkedKbDocIds: proposal.linkedKbDocIds ?? [],
+            linkedKbProductIds: proposal.linkedKbProductIds ?? [],
+          },
+        )
+
+        chapter.writingIdea = written.writingIdea
+        chapter.contentHtml = written.contentHtml
+        chapter.contentJson = written.contentJson
+        chapter.actualWords = written.wordCount
+        chapter.status = 'generated'
+        chapter.currentVersion = (chapter.currentVersion ?? 0) + 1
+        await this.chapterRepo.save(chapter)
+
+        await this.versionRepo.save(
+          this.versionRepo.create({
+            tenantId: ctx.tenantId,
+            chapterId: chapter.id,
+            proposalId: proposal.id,
+            versionNo: chapter.currentVersion,
+            source: 'ai_generate',
+            contentHtml: written.contentHtml,
+            contentJson: written.contentJson,
+            wordCount: written.wordCount,
+            ragCitations: written.ragCitations,
+            promptSnapshot: written.promptSnapshot,
+          }),
+        )
+
+        await this.chapterService?.recalculateProposalStats(proposal.id, ctx.tenantId)
+        await helpers.settlePartialCredits(
+          BID_CHAPTER_GENERATE_CREDITS,
+          `chapter:${chapter.id}:v${chapter.currentVersion}`,
+          `全篇生成分步核销：${chapter.numbering} ${chapter.title}`,
+        )
+        completedCount++
+      }
+      catch (err) {
+        chapter.status = fallbackStatus
+        await this.chapterRepo.save(chapter)
+        throw err
+      }
+    }
+
+    return {
+      resultSummary: {
+        proposalId: proposal.id,
+        completedCount,
+        totalTargets: targets.length,
+      },
+      // 每章均已分步核销，最终补核销额为 0（余量由 TenantTaskService 自动释放）
+      actualCredits: 0,
     }
   }
 
