@@ -19,6 +19,12 @@ export const bidRoutes: RouteRecordRaw[] = [
         component: () => import('@/views/bid/project/index.vue'),
         meta: { title: '标书项目', icon: 'project', permission: 'bid:project:query', keepAlive: true },
       },
+      {
+        path: 'workbench/:proposalId',
+        name: 'BidWorkbench',
+        component: () => import('@/views/bid/workbench/index.vue'),
+        meta: { title: 'AI 编标工作台', hidden: true, permission: 'bid:project:query', keepAlive: false },
+      },
     ],
   },
 ]
