@@ -20,6 +20,12 @@ export const bidRoutes: RouteRecordRaw[] = [
         meta: { title: '标书项目', icon: 'project', permission: 'bid:project:query', keepAlive: true },
       },
       {
+        path: 'export-approval',
+        name: 'BidExportApproval',
+        component: () => import('@/views/bid/export-approval/index.vue'),
+        meta: { title: '导出审批', icon: 'approval', permission: 'bid:export:history', keepAlive: true },
+      },
+      {
         path: 'workbench/:proposalId',
         name: 'BidWorkbench',
         component: () => import('@/views/bid/workbench/index.vue'),

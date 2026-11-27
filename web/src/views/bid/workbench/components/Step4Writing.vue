@@ -37,8 +37,8 @@
       </div>
 
       <div class="left-footer">
-        <el-button size="small" plain style="width: 100%" @click="notifyAppendixM8">
-          + 生成工程附表（M8 接入）
+        <el-button size="small" plain style="width: 100%" @click="appendixDialogVisible = true">
+          + 生成工程附表
         </el-button>
       </div>
     </el-card>
@@ -110,9 +110,14 @@
 
       <div class="disclaimer-bar">
         <span>内容由 AI 辅助生成，请结合招标要求人工复核甄别。</span>
-        <el-button size="small" @click="emit('prev-step')">
-          返回 Step 3 调整目录
-        </el-button>
+        <div class="disclaimer-actions">
+          <el-button size="small" @click="emit('prev-step')">
+            返回 Step 3 调整目录
+          </el-button>
+          <el-button size="small" type="primary" @click="exportDrawerVisible = true">
+            整份导出
+          </el-button>
+        </div>
       </div>
     </el-card>
 
@@ -130,6 +135,18 @@
       v-model="versionDrawerVisible"
       :chapter-id="activeChapterId"
       @restored="handleVersionRestored"
+    />
+
+    <AppendixGeneratorDialog
+      v-model="appendixDialogVisible"
+      :proposal-id="proposal.id"
+      :active-chapter-id="activeChapterId"
+      @inserted="handleVersionRestored"
+    />
+
+    <ExportProposalDrawer
+      v-model="exportDrawerVisible"
+      :proposal="proposal"
     />
   </div>
 </template>
@@ -153,7 +170,9 @@ import {
 import type { BidProposalDetailVO } from '@/api/bid/types'
 import { connectSse } from '@/api/sse'
 
+import AppendixGeneratorDialog from './AppendixGeneratorDialog.vue'
 import ChapterVersionDrawer from './ChapterVersionDrawer.vue'
+import ExportProposalDrawer from './ExportProposalDrawer.vue'
 import RightAssistPanel from './RightAssistPanel.vue'
 import TiptapEditor from './TiptapEditor.vue'
 
@@ -183,6 +202,8 @@ const streamProgress = ref(0)
 const streamStageMessage = ref('')
 const streamPreviewText = ref('')
 const versionDrawerVisible = ref(false)
+const appendixDialogVisible = ref(false)
+const exportDrawerVisible = ref(false)
 let sseController: AbortController | null = null
 
 const flatChapters = computed(() => {
@@ -399,10 +420,6 @@ async function handleExportDocx(): Promise<void> {
   URL.revokeObjectURL(url)
   ElMessage.success('单章 Word 已导出')
 }
-
-function notifyAppendixM8(): void {
-  ElMessage.info('工程 5 大专项附表与整份暗标导出审批将在 M8 里程碑接入')
-}
 </script>
 
 <style scoped>
@@ -552,5 +569,10 @@ function notifyAppendixM8(): void {
   margin-top: 10px;
   font-size: 12px;
   color: var(--n1-text-3);
+}
+
+.disclaimer-actions {
+  display: flex;
+  gap: 8px;
 }
 </style>

@@ -6,6 +6,7 @@
  */
 import {
   Box,
+  Checked,
   Coin,
   Collection,
   Cpu,
@@ -52,6 +53,7 @@ const ICON_MAP: Record<string, Component> = {
   credit: Coin,
   bid: Notebook,
   project: Files,
+  approval: Checked,
   kb: Collection,
   'kb-doc': Document,
   'kb-image': Picture,
