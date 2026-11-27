@@ -8,13 +8,48 @@
 export const BID_TASK_TYPES = {
   /** 招标文件/清单/图纸 AI 解析与评分点/暗标样式抽取 */
   TENDER_PARSE: 'bid.tender.parse',
+  /** Step 3 量化目录规划与细化 */
+  OUTLINE_GENERATE: 'bid.outline.generate',
+  /** Step 4 单章 RAG 融合流式写作/重写 */
+  CHAPTER_GENERATE: 'bid.chapter.generate',
+  /** Step 4 全篇一键分章生成（每章分步核销积分） */
+  PROPOSAL_GENERATE_ALL: 'bid.proposal.generate_all',
 } as const
 
 /** 招标文件 AI 解析预冻结积分 */
 export const BID_TENDER_PARSE_ESTIMATED_CREDITS = 5
 
+/** Step 3 量化目录生成预冻结积分 */
+export const BID_OUTLINE_GENERATE_CREDITS = 5
+
+/** Step 4 单章 AI 撰写消耗积分 */
+export const BID_CHAPTER_GENERATE_CREDITS = 3
+
 /** 默认每页估算字数（用于页数 ↔ 目标字数换算） */
 export const BID_WORDS_PER_PAGE = 500
+
+/** 章节正文状态 */
+export type BidChapterStatus = 'pending' | 'generating' | 'generated' | 'edited'
+
+/** 章节版本来源 */
+export type BidChapterVersionSource = 'ai_generate' | 'ai_rewrite' | 'manual_save' | 'restore'
+
+/** Tiptap 划词微调 5 大动作 */
+export type BidInlineEditAction = 'rewrite' | 'expand' | 'shorten' | 'to_table' | 'flowchart'
+
+/** 一级目录 A~E 五类权重分组（借鉴动作流页数分配策略） */
+export type BidOutlineCategory = 'A_OVERVIEW' | 'B_TECH_PLAN' | 'C_KEY_POINTS' | 'D_QUALITY_SAFETY' | 'E_SCHEDULE_RESOURCE'
+
+/** 章节 RAG 溯源引用条目 */
+export interface BidRagCitation {
+  chunkId: string
+  documentId: string
+  kbType: string
+  title: string
+  headingPath: string | null
+  score: number
+  excerpt: string
+}
 
 /** 标书项目类型（5 类差异化编标场景） */
 export type BidProjectType = 'engineering' | 'service' | 'general' | 'software' | 'goods'
@@ -162,4 +197,35 @@ export function mergeBidStyleConfig(
     includeToc: p.includeToc ?? b.includeToc ?? DEFAULT_BID_STYLE_CONFIG.includeToc,
     tocMaxLevel: p.tocMaxLevel ?? b.tocMaxLevel ?? DEFAULT_BID_STYLE_CONFIG.tocMaxLevel,
   }
+}
+
+/**
+ * 字数衰减系数校准（借鉴动作流实践）：
+ * 含表格或图文并茂时，图表本身占据物理版面，纯文字目标字数按系数折算避免最终导出页数超标。
+ */
+export function calcEffectiveTargetWords(
+  targetWords: number,
+  style: Pick<BidStyleConfig, 'bodyStyle'> | null | undefined,
+  totalPages: number,
+): number {
+  const base = Math.max(200, Math.round(targetWords))
+  const bodyStyle = style?.bodyStyle ?? 'rich_media'
+  let factor = 1
+  if (totalPages <= 100) {
+    if (bodyStyle === 'rich_media')
+      factor = 0.65
+    else if (bodyStyle === 'table')
+      factor = 0.75
+    else
+      factor = 0.85
+  }
+  else {
+    if (bodyStyle === 'rich_media')
+      factor = 0.75
+    else if (bodyStyle === 'table')
+      factor = 0.85
+    else
+      factor = 1
+  }
+  return Math.max(200, Math.round(base * factor))
 }

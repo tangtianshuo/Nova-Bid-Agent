@@ -15,6 +15,8 @@ export const BID_PERMISSION_CODES = {
   PROPOSAL_MANAGE: 'bid:proposal:manage',
   TENDER_PARSE: 'bid:tender:parse',
   STYLE_MANAGE: 'bid:style:manage',
+  CHAPTER_MANAGE: 'bid:chapter:manage',
+  CHAPTER_GENERATE: 'bid:chapter:generate',
 } as const
 
 /** bid 模块注册名（须与权限串首段严格一致） */
@@ -30,4 +32,6 @@ export const BID_PERMISSIONS: readonly PermissionPoint[] = [
   { code: BID_PERMISSION_CODES.PROPOSAL_MANAGE, label: '投标方案管理' },
   { code: BID_PERMISSION_CODES.TENDER_PARSE, label: '招标文件 AI 解析' },
   { code: BID_PERMISSION_CODES.STYLE_MANAGE, label: '暗标样式方案管理' },
+  { code: BID_PERMISSION_CODES.CHAPTER_MANAGE, label: '标书目录与正文编辑' },
+  { code: BID_PERMISSION_CODES.CHAPTER_GENERATE, label: 'AI 生成目录与正文' },
 ]

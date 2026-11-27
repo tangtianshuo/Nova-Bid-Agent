@@ -39,4 +39,15 @@ export const BidErrorCode = {
   STYLE_PRESET_NOT_EXISTS: new ErrorCode(400300000, '暗标样式方案不存在'),
   /** 同租户下样式方案名称重复 */
   STYLE_PRESET_NAME_DUPLICATE: new ErrorCode(400300001, '本租户下已存在同名样式方案'),
+
+  /** 标书章节不存在（跨租户或越权访问统一返回此码） */
+  CHAPTER_NOT_EXISTS: new ErrorCode(400400000, '标书章节不存在'),
+  /** 章节历史版本不存在 */
+  CHAPTER_VERSION_NOT_EXISTS: new ErrorCode(400400001, '章节历史版本不存在'),
+  /** 目录树存在循环父级引用 */
+  CHAPTER_CYCLE_DETECTED: new ErrorCode(400400002, '目录树存在循环父级引用，请检查节点层级关系'),
+  /** 当前章节正在由 AI 生成中 */
+  CHAPTER_GENERATING: new ErrorCode(400400003, '该章节正在生成中，请稍候完成后重试'),
+  /** 当前方案尚无章节目录 */
+  PROPOSAL_HAS_NO_CHAPTERS: new ErrorCode(400400004, '当前方案暂无可生成的章节，请先在 Step 3 生成或保存目录'),
 } as const

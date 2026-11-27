@@ -316,6 +316,26 @@ export class LlmService {
   private buildMockContent(options: LlmChatOptions): string {
     const combined = options.messages.map(m => m.content).join('\n')
     if (options.responseFormatJson) {
+      if (combined.includes('outlineChapters')) {
+        return JSON.stringify({
+          outlineChapters: [
+            { title: '工程概况与项目理解', category: 'A_OVERVIEW', scoringPointRefs: [] },
+            { title: '主要施工技术方案与工艺措施', category: 'B_TECH_PLAN', scoringPointRefs: ['sc-1'] },
+            { title: '工程重点难点分析及专项应对措施', category: 'C_KEY_POINTS', scoringPointRefs: ['sc-1'] },
+            { title: '质量管理体系与安全文明环保保障', category: 'D_QUALITY_SAFETY', scoringPointRefs: ['sc-2'] },
+            { title: '施工进度计划与机械劳动力资源配置', category: 'E_SCHEDULE_RESOURCE', scoringPointRefs: ['sc-3'] },
+          ],
+        })
+      }
+      if (combined.includes('subChapters')) {
+        return JSON.stringify({
+          subChapters: [
+            { title: '施工准备与测量放线控制', scoringPointRefs: ['sc-1'] },
+            { title: '核心工艺流程与质量控制要点', scoringPointRefs: ['sc-1'] },
+            { title: '检验批验收与成品保护措施', scoringPointRefs: ['sc-2'] },
+          ],
+        })
+      }
       if (combined.includes('scoringCriteria') || combined.includes('招标')) {
         return JSON.stringify({
           tenderRequirements: '1. 本项目技术标采用暗标评审，严禁出现投标人名称、公章、人员姓名等任何标识信息；\n2. 施工组织设计须完整覆盖总体部署、质量安全文明施工、进度保障及重点难点应对；\n3. 须按招标要求配备主要施工机械设备、检测仪器及劳动力投入计划。',
@@ -375,7 +395,34 @@ export class LlmService {
       }
       return JSON.stringify({ items: [] })
     }
-    return '【本地 Mock 输出】本段为本地确定性模拟生成的专业技术方案内容，配置 OPENAI_API_KEY 后将自动切换真实大模型。'
+    if (combined.includes('转表格') || combined.includes('Markdown 表格')) {
+      return '| 序号 | 控制环节 | 核心技术要求 | 验收标准 |\n| --- | --- | --- | --- |\n| 1 | 材料进场 | 核验出厂合格证与抽检复试报告 | 符合国家现行规范 |\n| 2 | 工序施工 | 严格执行三检制与样板引路 | 一次验收合格率 100% |'
+    }
+    if (combined.includes('Mermaid') || combined.includes('流程图')) {
+      return 'graph TD\n  A[施工准备与技术交底] --> B[测量放线复核]\n  B --> C[核心工序施工]\n  C --> D[隐蔽工程三检]\n  D --> E[监理验收归档]'
+    }
+    if (combined.includes('编写思路') && !combined.includes('撰写标书章节')) {
+      return '逻辑定位：围绕招标评分核心要求，系统阐述可落地的技术工艺与量化保障体系。\n核心骨架：\n- 明确施工准备、测量复核及技术交底前置条件\n- 细化关键工序操作参数、质量控制点与允许偏差\n- 配套安全文明防控、应急响应及隐蔽验收闭环'
+    }
+    if (combined.includes('撰写标书章节')) {
+      return [
+        '## 施工准备与技术交底',
+        '',
+        '施工进场前完成全套施工图纸会审与现场踏勘，核对控制点坐标与高程基准，编制分项作业指导书并组织班组逐级技术交底。所有进场主要材料均执行批次报验与见证取样复试，确保技术参数完全响应设计图纸与现行国家验收规范。',
+        '',
+        '## 核心工艺流程与质量控制要点',
+        '',
+        '- 严格执行首件样板引路制度，经监理及建设单位联合验收确认后方可全面展开流水作业。',
+        '- 关键隐蔽工序实行班组自检、质检员互检、专职质检交接检三检闭环，留存全过程影像与实测实量记录。',
+        '- 针对雨季、夜间及交叉作业工况提前布设排水沟、防滑通道与成品保护围挡，杜绝返工与质量通病。',
+        '',
+        '| 控制节点 | 工艺参数要求 | 检测频次 | 责任闭环 |',
+        '| --- | --- | --- | --- |',
+        '| 基准复核 | 闭合差符合规范精度 | 每流水段一次 | 测量复核签认 |',
+        '| 隐蔽验收 | 实体实测合格率 100% | 逐批全检 | 监理旁站留痕 |',
+      ].join('\n')
+    }
+    return '【本地 Mock 输出】本段为本地确定性模拟生成的专业技术方案内容，配置平台大模型密钥后将自动切换真实模型。'
   }
 
   private stripJsonFence(raw: string): string {

@@ -1,6 +1,10 @@
 import { describe, expect, it } from '@jest/globals'
 
-import { DEFAULT_BID_STYLE_CONFIG, mergeBidStyleConfig } from './bid.constants'
+import {
+  calcEffectiveTargetWords,
+  DEFAULT_BID_STYLE_CONFIG,
+  mergeBidStyleConfig,
+} from './bid.constants'
 import { BID_PERMISSIONS } from './permissions'
 
 describe('bid.constants 与权限清单', () => {
@@ -21,10 +25,16 @@ describe('bid.constants 与权限清单', () => {
     expect(merged.headingStyles).toHaveLength(6)
   })
 
-  it('BID_PERMISSIONS 包含 8 项且全部以 bid: 开头', () => {
-    expect(BID_PERMISSIONS).toHaveLength(8)
+  it('BID_PERMISSIONS 包含 10 项且全部以 bid: 开头', () => {
+    expect(BID_PERMISSIONS).toHaveLength(10)
     for (const item of BID_PERMISSIONS) {
       expect(item.code.startsWith('bid:')).toBe(true)
     }
+  })
+
+  it('calcEffectiveTargetWords 按总页数与图文/表格风格折算目标纯文字字数', () => {
+    expect(calcEffectiveTargetWords(2000, { bodyStyle: 'rich_media' }, 80)).toBe(1300)
+    expect(calcEffectiveTargetWords(2000, { bodyStyle: 'table' }, 80)).toBe(1500)
+    expect(calcEffectiveTargetWords(2000, { bodyStyle: 'text' }, 200)).toBe(2000)
   })
 })

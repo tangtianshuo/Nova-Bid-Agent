@@ -155,6 +155,26 @@ describe('LlmService（通用 OpenAI 兼容网关调用）', () => {
     expect(res.data.darkBidStyleSuggestion.darkBidMode).toBe(true)
   })
 
+  it('无 API Key 且开启 ai.mockEnabled 时目录规划与流式正文均返回确定性 Mock', async () => {
+    const service = new LlmService(createConfig('', true))
+    const outlineRes = await service.generateStructuredJson<{
+      outlineChapters: { title: string, category: string }[]
+    }>({
+      tenantId: 'tenant-mock',
+      messages: [{ role: 'user', content: '请生成 outlineChapters 一级目录 JSON' }],
+    })
+    expect(outlineRes.data.outlineChapters.length).toBeGreaterThanOrEqual(4)
+
+    let streamed = ''
+    for await (const ev of service.streamChatCompletion({
+      tenantId: 'tenant-mock',
+      messages: [{ role: 'user', content: '请依据编写思路撰写标书章节正文' }],
+    })) {
+      streamed += ev.delta
+    }
+    expect(streamed.length).toBeGreaterThan(60)
+  })
+
   it('无 API Key 且关闭 ai.mockEnabled 时抛出未配置密钥错误', async () => {
     const service = new LlmService(createConfig('', false))
     await expect(service.chatCompletion({
