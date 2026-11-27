@@ -7,6 +7,7 @@
 import { Injectable, Optional } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
 import { createHash, randomUUID } from 'node:crypto'
+import { Not } from 'typeorm'
 import type { Repository } from 'typeorm'
 
 import { PLATFORM_TENANT_ID } from '../../../common/constants/tenant.constants'
@@ -27,6 +28,7 @@ import {
 } from '../bid.constants'
 import { BidChapterVersionEntity } from '../entities/bid-chapter-version.entity'
 import { BidChapterEntity } from '../entities/bid-chapter.entity'
+import { BidExportApprovalEntity } from '../entities/bid-export-approval.entity'
 import { BidProjectEntity } from '../entities/bid-project.entity'
 import { BidProposalEntity } from '../entities/bid-proposal.entity'
 import { BidErrorCode } from '../error-codes'
@@ -61,6 +63,9 @@ export class BidChapterService {
     private readonly inlineEditAgent: BidInlineEditAgent,
     @Optional()
     private readonly dataScopeService?: DataScopeService,
+    @Optional()
+    @InjectRepository(BidExportApprovalEntity)
+    private readonly approvalRepo?: Repository<BidExportApprovalEntity>,
   ) {}
 
   /** Step 3：提交 AI 量化目录规划与细化任务 */
@@ -553,6 +558,19 @@ export class BidChapterService {
     proposal.progressPercent = progressPercent
     proposal.contentHash = contentHash
     await this.proposalRepo.save(proposal)
+
+    // 核心风控联动（M8）：正文变更导致 contentHash 变化时，旧 approved 导出审批单自动流转为 expired（已失效）
+    if (this.approvalRepo && typeof this.approvalRepo.update === 'function') {
+      await this.approvalRepo.update(
+        {
+          tenantId,
+          proposalId,
+          status: 'approved',
+          contentHash: Not(contentHash),
+        },
+        { status: 'expired' },
+      )
+    }
   }
 
   private async getAccessibleProposal(proposalId: string, tenantId: string): Promise<BidProposalEntity> {
