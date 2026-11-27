@@ -51,13 +51,20 @@
         @next-step="activeStep = 3"
       />
 
-      <el-card v-else>
-        <el-empty description="Step 3 量化目录树与 Step 4 Tiptap 流式正文写作将在 M7 里程碑接入">
-          <el-button type="primary" @click="activeStep = 2">
-            返回 Step 2 校对招标要求
-          </el-button>
-        </el-empty>
-      </el-card>
+      <Step3Outline
+        v-else-if="activeStep === 3"
+        :proposal="proposal"
+        @prev-step="activeStep = 2"
+        @saved="handleSaved"
+        @next-step="activeStep = 4"
+      />
+
+      <Step4Writing
+        v-else
+        :proposal="proposal"
+        @prev-step="activeStep = 3"
+        @saved="handleSaved"
+      />
     </template>
   </div>
 </template>
@@ -73,6 +80,8 @@ import type { BidProposalDetailVO } from '@/api/bid/types'
 
 import Step1Setup from './components/Step1Setup.vue'
 import Step2Requirements from './components/Step2Requirements.vue'
+import Step3Outline from './components/Step3Outline.vue'
+import Step4Writing from './components/Step4Writing.vue'
 
 defineOptions({ name: 'BidWorkbench' })
 
