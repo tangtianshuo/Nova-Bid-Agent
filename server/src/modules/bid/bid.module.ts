@@ -2,7 +2,7 @@
  * 作者: Antigravity
  * 创建: 2026-11-25
  *
- * 描述: 标书业务模块：装配项目、多方案、暗标样式方案、章节与版本、Agent + 可插拔 Skill 编排器及 Worker 异步处理器
+ * 描述: 标书业务模块：装配项目、多方案、暗标样式方案、章节与版本、工程附表、导出审批、Agent + 可插拔 Skill 及 Worker 处理器
  */
 import { Module, OnModuleInit } from '@nestjs/common'
 import { TypeOrmModule } from '@nestjs/typeorm'
@@ -14,18 +14,25 @@ import { PermissionRegistry } from '../system/permissions'
 import { BidInlineEditAgent } from './agent/orchestrator/bid-inline-edit.agent'
 import { BidOutlineAgent } from './agent/orchestrator/bid-outline.agent'
 import { BidWriterAgent } from './agent/orchestrator/bid-writer.agent'
+import { AppendixTableSkill } from './agent/skills/appendix-table.skill'
 import { ChapterIdeaSkill } from './agent/skills/chapter-idea.skill'
 import { ChapterWriteSkill } from './agent/skills/chapter-write.skill'
 import { OutlinePlanSkill } from './agent/skills/outline-plan.skill'
 import { OutlineRefineSkill } from './agent/skills/outline-refine.skill'
 import { SelectionEditSkill } from './agent/skills/selection-edit.skill'
+import { BidAppendixController } from './appendix/bid-appendix.controller'
+import { BidAppendixService } from './appendix/bid-appendix.service'
 import { BidChapterController } from './chapter/bid-chapter.controller'
 import { BidChapterService } from './chapter/bid-chapter.service'
+import { BidAppendixTableEntity } from './entities/bid-appendix-table.entity'
 import { BidChapterVersionEntity } from './entities/bid-chapter-version.entity'
 import { BidChapterEntity } from './entities/bid-chapter.entity'
+import { BidExportApprovalEntity } from './entities/bid-export-approval.entity'
 import { BidProjectEntity } from './entities/bid-project.entity'
 import { BidProposalEntity } from './entities/bid-proposal.entity'
 import { BidStylePresetEntity } from './entities/bid-style-preset.entity'
+import { BidExportApprovalController } from './export-approval/bid-export-approval.controller'
+import { BidExportApprovalService } from './export-approval/bid-export-approval.service'
 import { BID_MODULE_NAME, BID_PERMISSIONS } from './permissions'
 import { BidProjectController } from './project/bid-project.controller'
 import { BidProjectService } from './project/bid-project.service'
@@ -43,6 +50,8 @@ import { BidTaskHandler } from './worker/bid-task.handler'
       BidStylePresetEntity,
       BidChapterEntity,
       BidChapterVersionEntity,
+      BidAppendixTableEntity,
+      BidExportApprovalEntity,
       FileAssetEntity,
       KbDocumentEntity,
       KbProductEntity,
@@ -53,6 +62,8 @@ import { BidTaskHandler } from './worker/bid-task.handler'
     BidProposalController,
     BidStylePresetController,
     BidChapterController,
+    BidAppendixController,
+    BidExportApprovalController,
   ],
   providers: [
     BidProjectService,
@@ -63,10 +74,13 @@ import { BidTaskHandler } from './worker/bid-task.handler'
     ChapterIdeaSkill,
     ChapterWriteSkill,
     SelectionEditSkill,
+    AppendixTableSkill,
     BidOutlineAgent,
     BidWriterAgent,
     BidInlineEditAgent,
     BidChapterService,
+    BidAppendixService,
+    BidExportApprovalService,
     BidTaskHandler,
   ],
 })

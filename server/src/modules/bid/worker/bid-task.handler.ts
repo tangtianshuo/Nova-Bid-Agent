@@ -10,6 +10,7 @@ import type { Repository } from 'typeorm'
 
 import { LlmService } from '../../infra/ai/llm.service'
 import { DocumentParserService } from '../../infra/doc/document-parser.service'
+import { WordRenderService } from '../../infra/doc/word-render.service'
 import { TenantStorageService } from '../../infra/storage/tenant-storage.service'
 import type {
   TaskExecutionHelpers,
@@ -19,19 +20,25 @@ import type {
 import { TenantTaskService } from '../../infra/task/tenant-task.service'
 import { BidOutlineAgent } from '../agent/orchestrator/bid-outline.agent'
 import { BidWriterAgent } from '../agent/orchestrator/bid-writer.agent'
+import { AppendixTableSkill } from '../agent/skills/appendix-table.skill'
 import {
+  BID_APPENDIX_GENERATE_CREDITS,
   BID_CHAPTER_GENERATE_CREDITS,
   BID_OUTLINE_GENERATE_CREDITS,
   BID_TASK_TYPES,
   BID_TENDER_PARSE_ESTIMATED_CREDITS,
   mergeBidStyleConfig,
+  type BidAppendixColumnSchema,
+  type BidAppendixType,
   type BidOutlineStrategy,
   type BidScoringCriterion,
   type BidStyleConfig,
 } from '../bid.constants'
 import { BidChapterService } from '../chapter/bid-chapter.service'
+import { BidAppendixTableEntity } from '../entities/bid-appendix-table.entity'
 import { BidChapterVersionEntity } from '../entities/bid-chapter-version.entity'
 import { BidChapterEntity } from '../entities/bid-chapter.entity'
+import { BidExportApprovalEntity } from '../entities/bid-export-approval.entity'
 import { BidProjectEntity } from '../entities/bid-project.entity'
 import { BidProposalEntity } from '../entities/bid-proposal.entity'
 
@@ -57,6 +64,21 @@ export interface BidChapterGeneratePayload extends Record<string, unknown> {
 export interface BidProposalGenerateAllPayload extends Record<string, unknown> {
   proposalId: string
   onlyPending?: boolean
+}
+
+export interface BidAppendixGeneratePayload extends Record<string, unknown> {
+  proposalId: string
+  items: {
+    appendixType: BidAppendixType
+    title?: string
+    columnsSchema?: BidAppendixColumnSchema[]
+    rowCount?: number
+  }[]
+}
+
+export interface BidProposalExportPayload extends Record<string, unknown> {
+  proposalId: string
+  approvalId: string
 }
 
 interface RawTenderExtraction {
@@ -99,6 +121,16 @@ export class BidTaskHandler implements OnModuleInit {
     private readonly writerAgent?: BidWriterAgent,
     @Optional()
     private readonly chapterService?: BidChapterService,
+    @Optional()
+    @InjectRepository(BidAppendixTableEntity)
+    private readonly appendixRepo?: Repository<BidAppendixTableEntity>,
+    @Optional()
+    @InjectRepository(BidExportApprovalEntity)
+    private readonly approvalRepo?: Repository<BidExportApprovalEntity>,
+    @Optional()
+    private readonly appendixSkill?: AppendixTableSkill,
+    @Optional()
+    private readonly wordRenderService?: WordRenderService,
   ) {}
 
   onModuleInit(): void {
@@ -117,6 +149,14 @@ export class BidTaskHandler implements OnModuleInit {
     this.taskService.registerHandler<BidProposalGenerateAllPayload>(
       BID_TASK_TYPES.PROPOSAL_GENERATE_ALL,
       (ctx, helpers) => this.handleProposalGenerateAll(ctx, helpers),
+    )
+    this.taskService.registerHandler<BidAppendixGeneratePayload>(
+      BID_TASK_TYPES.APPENDIX_GENERATE,
+      (ctx, helpers) => this.handleAppendixGenerate(ctx, helpers),
+    )
+    this.taskService.registerHandler<BidProposalExportPayload>(
+      BID_TASK_TYPES.PROPOSAL_EXPORT,
+      (ctx, helpers) => this.handleProposalExport(ctx, helpers),
     )
   }
 
@@ -519,6 +559,195 @@ export class BidTaskHandler implements OnModuleInit {
         totalTargets: targets.length,
       },
       // 每章均已分步核销，最终补核销额为 0（余量由 TenantTaskService 自动释放）
+      actualCredits: 0,
+    }
+  }
+
+  /** M8：批量生成工程 5 大专项附表并落库 bid_appendix_table */
+  async handleAppendixGenerate(
+    ctx: TenantJobContext<BidAppendixGeneratePayload>,
+    helpers: TaskExecutionHelpers,
+  ): Promise<TaskHandlerResult> {
+    if (!this.appendixRepo || !this.appendixSkill)
+      throw new Error('AppendixTableSkill 未就绪')
+
+    const { proposalId, items } = ctx.payload
+    const proposal = await this.proposalRepo.findOne({ where: { id: proposalId, tenantId: ctx.tenantId } })
+    const project = proposal
+      ? await this.projectRepo.findOne({ where: { id: proposal.projectId, tenantId: ctx.tenantId } })
+      : null
+    if (!proposal || !project)
+      return { resultSummary: { proposalId, skipped: true } }
+
+    const createdIds: string[] = []
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i]
+      await helpers.reportProgress(
+        Math.round(((i + 0.3) / Math.max(1, items.length)) * 90),
+        `正在生成附表（${i + 1}/${items.length}）：${item.title ?? item.appendixType}`,
+      )
+      const generated = await this.appendixSkill.execute(
+        { tenantId: ctx.tenantId, projectId: project.id, proposalId: proposal.id },
+        {
+          projectTitle: project.title,
+          appendixType: item.appendixType,
+          title: item.title,
+          columnsSchema: item.columnsSchema,
+          rowCount: item.rowCount,
+          tenderRequirements: project.tenderRequirements,
+          boqSummary: project.boqSummary,
+        },
+      )
+
+      const saved = await this.appendixRepo.save(
+        this.appendixRepo.create({
+          tenantId: ctx.tenantId,
+          proposalId: proposal.id,
+          chapterId: null,
+          appendixType: item.appendixType,
+          title: generated.title,
+          templateSource: 'system',
+          columnsSchema: generated.columnsSchema,
+          rowsData: generated.rowsData,
+          chartConfig: generated.chartConfig,
+        }),
+      )
+      createdIds.push(saved.id)
+    }
+
+    return {
+      resultSummary: { proposalId, createdCount: createdIds.length, appendixIds: createdIds },
+      actualCredits: createdIds.length * BID_APPENDIX_GENERATE_CREDITS,
+    }
+  }
+
+  /** M8：整份暗标 Word + PDF 编译、Gotenberg 精确物理算页并上传 S3 落库审批单 */
+  async handleProposalExport(
+    ctx: TenantJobContext<BidProposalExportPayload>,
+    helpers: TaskExecutionHelpers,
+  ): Promise<TaskHandlerResult> {
+    if (!this.chapterRepo || !this.approvalRepo || !this.wordRenderService)
+      throw new Error('WordRenderService 未就绪')
+
+    const { proposalId, approvalId } = ctx.payload
+    const approval = await this.approvalRepo.findOne({ where: { id: approvalId, tenantId: ctx.tenantId } })
+    const proposal = await this.proposalRepo.findOne({ where: { id: proposalId, tenantId: ctx.tenantId } })
+    const project = proposal
+      ? await this.projectRepo.findOne({ where: { id: proposal.projectId, tenantId: ctx.tenantId } })
+      : null
+    if (!approval || !proposal || !project)
+      return { resultSummary: { approvalId, skipped: true } }
+
+    await helpers.reportProgress(20, '正在汇总全部章节 Tiptap 正文与工程附表')
+    const chapters = await this.chapterRepo.find({
+      where: { tenantId: ctx.tenantId, proposalId: proposal.id },
+      order: { numbering: 'ASC', sortOrder: 'ASC' },
+    })
+    const appendices = this.appendixRepo
+      ? await this.appendixRepo.find({ where: { tenantId: ctx.tenantId, proposalId: proposal.id } })
+      : []
+
+    const sections = chapters.map(ch =>
+      this.wordRenderService!.tiptapJsonToWordSection({
+        level: Math.min(6, Math.max(1, ch.level)) as 1 | 2 | 3 | 4 | 5 | 6,
+        title: `${ch.numbering ? `${ch.numbering} ` : ''}${ch.title}`,
+        contentJson: ch.contentJson,
+        fallbackHtml: ch.contentHtml,
+      }),
+    )
+
+    for (const app of appendices) {
+      const cols = app.columnsSchema ?? []
+      if (cols.length === 0)
+        continue
+      sections.push({
+        level: 2,
+        title: app.title,
+        tables: [
+          {
+            headers: cols.map(c => c.label),
+            rows: (app.rowsData ?? []).map(r => cols.map(c => String(r[c.key] ?? ''))),
+          },
+        ],
+      })
+    }
+
+    const style = mergeBidStyleConfig(proposal.styleConfig)
+    await helpers.reportProgress(55, '正在编译暗标 Word (.docx) 并尝试 Gotenberg 精确算页')
+
+    const wordInput = {
+      title: proposal.name,
+      subtitle: project.title,
+      sections: sections.length > 0 ? sections : [{ level: 1 as const, title: proposal.name, paragraphs: ['（正文为空）'] }],
+      style: {
+        darkBidMode: style.darkBidMode,
+        stripSpaces: style.stripSpaces,
+        includeToc: style.includeToc,
+        includePageNumber: style.includeFooterPageNo,
+        headerText: style.includeHeader ? style.headerText : undefined,
+        bodyFont: style.bodyFont,
+        bodyFontSizePt: style.bodyFontSizePt,
+        marginMm: style.marginMm,
+      },
+    }
+
+    let docxBuffer: Buffer
+    let pdfBuffer: Buffer | null = null
+    let pageCount: number | null = null
+    try {
+      const rendered = await this.wordRenderService.renderDocxAndPdf(wordInput)
+      docxBuffer = rendered.docxBuffer
+      pdfBuffer = rendered.pdfBuffer
+      pageCount = rendered.pageCount
+    }
+    catch (err) {
+      this.logger.warn(`Gotenberg 转 PDF 不可用，降级为纯 DOCX 导出：${(err as Error).message}`)
+      docxBuffer = await this.wordRenderService.renderDocx(wordInput)
+      pageCount = Math.max(1, Math.ceil((proposal.totalWords || 500) / 500))
+    }
+
+    await helpers.reportProgress(82, '正在上传导出成果至多租户对象存储')
+    const safeName = proposal.name.replace(/[\\/:*?"<>|]/g, '_')
+    const savedDocx = await this.storageService.saveBuffer({
+      tenantId: ctx.tenantId,
+      category: 'export',
+      originalName: `${safeName}.docx`,
+      mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      buffer: docxBuffer,
+      bizType: 'bid_export_approval',
+      bizId: approval.id,
+    })
+
+    let savedPdfId: string | null = null
+    if (pdfBuffer) {
+      const savedPdf = await this.storageService.saveBuffer({
+        tenantId: ctx.tenantId,
+        category: 'export',
+        originalName: `${safeName}.pdf`,
+        mimeType: 'application/pdf',
+        buffer: pdfBuffer,
+        bizType: 'bid_export_approval',
+        bizId: approval.id,
+      })
+      savedPdfId = savedPdf.id
+    }
+
+    approval.exportDocxFileId = savedDocx.id
+    approval.exportPdfFileId = savedPdfId
+    approval.physicalPageCount = pageCount
+    await this.approvalRepo.save(approval)
+
+    proposal.exportedAt = new Date()
+    proposal.stage = 'exported'
+    await this.proposalRepo.save(proposal)
+
+    return {
+      resultSummary: {
+        approvalId: approval.id,
+        exportDocxFileId: savedDocx.id,
+        exportPdfFileId: savedPdfId,
+        physicalPageCount: pageCount,
+      },
       actualCredits: 0,
     }
   }
