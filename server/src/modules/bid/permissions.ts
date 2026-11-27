@@ -17,6 +17,10 @@ export const BID_PERMISSION_CODES = {
   STYLE_MANAGE: 'bid:style:manage',
   CHAPTER_MANAGE: 'bid:chapter:manage',
   CHAPTER_GENERATE: 'bid:chapter:generate',
+  APPENDIX_MANAGE: 'bid:appendix:manage',
+  EXPORT_APPLY: 'bid:export:apply',
+  EXPORT_APPROVE: 'bid:export:approve',
+  EXPORT_HISTORY: 'bid:export:history',
 } as const
 
 /** bid 模块注册名（须与权限串首段严格一致） */
@@ -34,4 +38,8 @@ export const BID_PERMISSIONS: readonly PermissionPoint[] = [
   { code: BID_PERMISSION_CODES.STYLE_MANAGE, label: '暗标样式方案管理' },
   { code: BID_PERMISSION_CODES.CHAPTER_MANAGE, label: '标书目录与正文编辑' },
   { code: BID_PERMISSION_CODES.CHAPTER_GENERATE, label: 'AI 生成目录与正文' },
+  { code: BID_PERMISSION_CODES.APPENDIX_MANAGE, label: '工程专项附表管理' },
+  { code: BID_PERMISSION_CODES.EXPORT_APPLY, label: '发起标书导出申请' },
+  { code: BID_PERMISSION_CODES.EXPORT_APPROVE, label: '技术标导出审批' },
+  { code: BID_PERMISSION_CODES.EXPORT_HISTORY, label: '导出审批历史查询' },
 ]

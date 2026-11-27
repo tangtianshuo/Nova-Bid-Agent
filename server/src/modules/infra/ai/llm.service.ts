@@ -316,6 +316,22 @@ export class LlmService {
   private buildMockContent(options: LlmChatOptions): string {
     const combined = options.messages.map(m => m.content).join('\n')
     if (options.responseFormatJson) {
+      if (combined.includes('appendixRows')) {
+        return JSON.stringify({
+          appendixRows: [
+            { seq: '1', name: '履带式挖掘机', model: 'PC200-8', qty: '4', origin: '国产', year: '2024', power: '110', remark: '主力土方开挖' },
+            { seq: '2', name: '自卸汽车', model: '20T', qty: '8', origin: '国产', year: '2024', power: '220', remark: '土方倒运' },
+            { seq: '3', name: '压路机', model: 'XS203J', qty: '2', origin: '国产', year: '2025', power: '128', remark: '路基碾压' },
+          ],
+          chartConfig: {
+            tableData: [
+              { id: 2, workName: '施工准备与测量放线', workTime: 10, startTime: '2026-03-01', endTime: '2026-03-10', afterWork: [3], labor: '15人' },
+              { id: 3, workName: '土石方及地基基础工程', workTime: 30, startTime: '2026-03-11', endTime: '2026-04-09', afterWork: [4], labor: '45人' },
+              { id: 4, workName: '主体结构及配套安装', workTime: 50, startTime: '2026-04-10', endTime: '2026-05-29', afterWork: [], labor: '60人' },
+            ],
+          },
+        })
+      }
       if (combined.includes('outlineChapters')) {
         return JSON.stringify({
           outlineChapters: [

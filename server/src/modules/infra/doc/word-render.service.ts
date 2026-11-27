@@ -80,6 +80,75 @@ export class WordRenderService {
     private readonly gotenbergClient?: GotenbergClient,
   ) {}
 
+  /** 将 Tiptap ProseMirror JSON AST 编译为标准 Word 章节段落与表格（M8 整份暗标导出引擎） */
+  tiptapJsonToWordSection(params: {
+    level: 1 | 2 | 3 | 4 | 5 | 6
+    title: string
+    contentJson?: Record<string, unknown> | null
+    fallbackHtml?: string | null
+  }): BidWordSectionInput {
+    const paragraphs: string[] = []
+    const tables: { headers: string[], rows: string[][] }[] = []
+
+    const extractText = (node: Record<string, unknown>): string => {
+      if (typeof node.text === 'string')
+        return node.text
+      const children = Array.isArray(node.content) ? (node.content as Record<string, unknown>[]) : []
+      return children.map(extractText).join('')
+    }
+
+    const docNodes = Array.isArray(params.contentJson?.content)
+      ? (params.contentJson.content as Record<string, unknown>[])
+      : []
+
+    for (const node of docNodes) {
+      const nodeType = typeof node.type === 'string' ? node.type : ''
+      if (nodeType === 'paragraph' || nodeType === 'heading') {
+        const text = extractText(node).trim()
+        if (text)
+          paragraphs.push(text)
+      }
+      else if (nodeType === 'bulletList' || nodeType === 'orderedList') {
+        const items = Array.isArray(node.content) ? (node.content as Record<string, unknown>[]) : []
+        items.forEach((li, idx) => {
+          const text = extractText(li).trim()
+          if (text)
+            paragraphs.push(nodeType === 'orderedList' ? `${idx + 1}. ${text}` : `• ${text}`)
+        })
+      }
+      else if (nodeType === 'table') {
+        const rows = Array.isArray(node.content) ? (node.content as Record<string, unknown>[]) : []
+        const matrix = rows.map((tr) => {
+          const cells = Array.isArray(tr.content) ? (tr.content as Record<string, unknown>[]) : []
+          return cells.map(cell => extractText(cell).trim())
+        }).filter(r => r.length > 0)
+        if (matrix.length > 0) {
+          tables.push({
+            headers: matrix[0],
+            rows: matrix.slice(1),
+          })
+        }
+      }
+    }
+
+    if (paragraphs.length === 0 && tables.length === 0 && params.fallbackHtml) {
+      const fallback = params.fallbackHtml
+        .replace(/<\/(p|h[1-6]|li|tr)>/gi, '\n')
+        .replace(/<[^>]+>/g, '')
+        .split('\n')
+        .map(s => s.trim())
+        .filter(Boolean)
+      paragraphs.push(...fallback)
+    }
+
+    return {
+      level: params.level,
+      title: params.title,
+      paragraphs,
+      tables,
+    }
+  }
+
   /** 将结构化标书内容编译为标准 OOXML .docx 字节流 */
   async renderDocx(input: BidWordDocumentInput): Promise<Buffer> {
     const style = input.style ?? {}

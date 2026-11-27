@@ -14,7 +14,95 @@ export const BID_TASK_TYPES = {
   CHAPTER_GENERATE: 'bid.chapter.generate',
   /** Step 4 全篇一键分章生成（每章分步核销积分） */
   PROPOSAL_GENERATE_ALL: 'bid.proposal.generate_all',
+  /** M8 工程专项附表生成 */
+  APPENDIX_GENERATE: 'bid.appendix.generate',
+  /** M8 整份暗标 Word/PDF 编译与精确物理算页 */
+  PROPOSAL_EXPORT: 'bid.proposal.export',
 } as const
+
+/** M8 工程附表生成消耗积分 */
+export const BID_APPENDIX_GENERATE_CREDITS = 2
+
+/** 工程 5 大专项附表类型 */
+export type BidAppendixType = 'machinery' | 'instrument' | 'labor' | 'temp_site' | 'schedule'
+
+/** 附表列头定义 */
+export interface BidAppendixColumnSchema {
+  key: string
+  label: string
+}
+
+/** 导出审批状态 */
+export type BidExportApprovalStatus = 'pending' | 'approved' | 'rejected' | 'expired'
+
+/** 5 类工程专项附表系统预设表样 */
+export const BID_APPENDIX_PRESETS: Record<BidAppendixType, {
+  type: BidAppendixType
+  title: string
+  columns: BidAppendixColumnSchema[]
+}> = {
+  machinery: {
+    type: 'machinery',
+    title: '拟投入本标段的主要施工机械设备表',
+    columns: [
+      { key: 'seq', label: '序号' },
+      { key: 'name', label: '设备名称' },
+      { key: 'model', label: '型号规格' },
+      { key: 'qty', label: '数量' },
+      { key: 'origin', label: '国别产地' },
+      { key: 'year', label: '制造年份' },
+      { key: 'power', label: '额定功率(KW)' },
+      { key: 'remark', label: '备注' },
+    ],
+  },
+  instrument: {
+    type: 'instrument',
+    title: '拟配备本标段的试验和检测仪器设备表',
+    columns: [
+      { key: 'seq', label: '序号' },
+      { key: 'name', label: '仪器设备名称' },
+      { key: 'model', label: '型号规格' },
+      { key: 'qty', label: '数量' },
+      { key: 'origin', label: '国别产地' },
+      { key: 'year', label: '制造年份' },
+      { key: 'usage', label: '用途' },
+    ],
+  },
+  labor: {
+    type: 'labor',
+    title: '劳动力计划表',
+    columns: [
+      { key: 'trade', label: '工种' },
+      { key: 'stage1', label: '施工准备阶段' },
+      { key: 'stage2', label: '主体施工阶段' },
+      { key: 'stage3', label: '安装装饰阶段' },
+      { key: 'stage4', label: '竣工收尾阶段' },
+    ],
+  },
+  temp_site: {
+    type: 'temp_site',
+    title: '临时用地表及场布规划',
+    columns: [
+      { key: 'purpose', label: '用途' },
+      { key: 'area', label: '面积(平方米)' },
+      { key: 'location', label: '位置' },
+      { key: 'duration', label: '需用时间' },
+    ],
+  },
+  schedule: {
+    type: 'schedule',
+    title: '计划开竣工日期及施工进度横道图/网络图',
+    columns: [
+      { key: 'id', label: '节点编号' },
+      { key: 'workName', label: '分部分项工序' },
+      { key: 'workTime', label: '工期(天)' },
+      { key: 'startTime', label: '开始日期' },
+      { key: 'endTime', label: '结束日期' },
+      { key: 'afterWork', label: '紧后工序' },
+      { key: 'labor', label: '投入人数' },
+    ],
+  },
+}
 
 /** 招标文件 AI 解析预冻结积分 */
 export const BID_TENDER_PARSE_ESTIMATED_CREDITS = 5

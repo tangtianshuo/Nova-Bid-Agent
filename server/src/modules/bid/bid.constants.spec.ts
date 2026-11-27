@@ -25,8 +25,8 @@ describe('bid.constants 与权限清单', () => {
     expect(merged.headingStyles).toHaveLength(6)
   })
 
-  it('BID_PERMISSIONS 包含 10 项且全部以 bid: 开头', () => {
-    expect(BID_PERMISSIONS).toHaveLength(10)
+  it('BID_PERMISSIONS 包含 14 项且全部以 bid: 开头', () => {
+    expect(BID_PERMISSIONS).toHaveLength(14)
     for (const item of BID_PERMISSIONS) {
       expect(item.code.startsWith('bid:')).toBe(true)
     }

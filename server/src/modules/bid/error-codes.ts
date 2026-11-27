@@ -50,4 +50,14 @@ export const BidErrorCode = {
   CHAPTER_GENERATING: new ErrorCode(400400003, '该章节正在生成中，请稍候完成后重试'),
   /** 当前方案尚无章节目录 */
   PROPOSAL_HAS_NO_CHAPTERS: new ErrorCode(400400004, '当前方案暂无可生成的章节，请先在 Step 3 生成或保存目录'),
+
+  /** 工程附表不存在 */
+  APPENDIX_NOT_EXISTS: new ErrorCode(400500000, '工程附表不存在'),
+
+  /** 导出审批单不存在 */
+  EXPORT_APPROVAL_NOT_EXISTS: new ErrorCode(400600000, '导出审批单不存在'),
+  /** 审批单状态不允许当前操作（仅 pending 状态可审批或驳回） */
+  EXPORT_APPROVAL_STATUS_INVALID: new ErrorCode(400600001, '当前审批单状态不可重复审批或驳回'),
+  /** 导出文件尚未编译生成或审批未放行 */
+  EXPORT_FILE_NOT_READY: new ErrorCode(400600002, '导出文件尚未生成完成或审批已失效，请重新发起导出'),
 } as const
