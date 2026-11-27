@@ -2,7 +2,7 @@
  * 作者: Antigravity
  * 创建: 2026-11-25
  *
- * 描述: 标书业务模块：单向依赖 system / tenant / infra / kb 实体，装配项目、多方案、暗标样式方案与 Worker 异步解析处理器
+ * 描述: 标书业务模块：装配项目、多方案、暗标样式方案、章节与版本、Agent + 可插拔 Skill 编排器及 Worker 异步处理器
  */
 import { Module, OnModuleInit } from '@nestjs/common'
 import { TypeOrmModule } from '@nestjs/typeorm'
@@ -11,6 +11,18 @@ import { FileAssetEntity } from '../infra/entities/file-asset.entity'
 import { KbDocumentEntity } from '../kb/entities/kb-document.entity'
 import { KbProductEntity } from '../kb/entities/kb-product.entity'
 import { PermissionRegistry } from '../system/permissions'
+import { BidInlineEditAgent } from './agent/orchestrator/bid-inline-edit.agent'
+import { BidOutlineAgent } from './agent/orchestrator/bid-outline.agent'
+import { BidWriterAgent } from './agent/orchestrator/bid-writer.agent'
+import { ChapterIdeaSkill } from './agent/skills/chapter-idea.skill'
+import { ChapterWriteSkill } from './agent/skills/chapter-write.skill'
+import { OutlinePlanSkill } from './agent/skills/outline-plan.skill'
+import { OutlineRefineSkill } from './agent/skills/outline-refine.skill'
+import { SelectionEditSkill } from './agent/skills/selection-edit.skill'
+import { BidChapterController } from './chapter/bid-chapter.controller'
+import { BidChapterService } from './chapter/bid-chapter.service'
+import { BidChapterVersionEntity } from './entities/bid-chapter-version.entity'
+import { BidChapterEntity } from './entities/bid-chapter.entity'
 import { BidProjectEntity } from './entities/bid-project.entity'
 import { BidProposalEntity } from './entities/bid-proposal.entity'
 import { BidStylePresetEntity } from './entities/bid-style-preset.entity'
@@ -29,6 +41,8 @@ import { BidTaskHandler } from './worker/bid-task.handler'
       BidProjectEntity,
       BidProposalEntity,
       BidStylePresetEntity,
+      BidChapterEntity,
+      BidChapterVersionEntity,
       FileAssetEntity,
       KbDocumentEntity,
       KbProductEntity,
@@ -38,11 +52,21 @@ import { BidTaskHandler } from './worker/bid-task.handler'
     BidProjectController,
     BidProposalController,
     BidStylePresetController,
+    BidChapterController,
   ],
   providers: [
     BidProjectService,
     BidProposalService,
     BidStylePresetService,
+    OutlinePlanSkill,
+    OutlineRefineSkill,
+    ChapterIdeaSkill,
+    ChapterWriteSkill,
+    SelectionEditSkill,
+    BidOutlineAgent,
+    BidWriterAgent,
+    BidInlineEditAgent,
+    BidChapterService,
     BidTaskHandler,
   ],
 })

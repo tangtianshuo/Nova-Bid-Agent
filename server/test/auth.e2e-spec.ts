@@ -217,16 +217,17 @@ describe('Auth (e2e)', () => {
           nickname: '系统管理员',
         })
         expect(body.data?.roles).toEqual(['super_admin'])
-        // super_admin 收敛：返回注册表全集（system 30 + demo 4 + tenant 13 + bid 8 + infra 5 + kb 12 = 72）
+        // super_admin 收敛：返回注册表全集（system 30 + demo 4 + tenant 13 + bid 10 + infra 5 + kb 12 = 74）
         expect(body.data?.permissions).toContain(SYSTEM_PERMISSION_CODES.USER_QUERY)
         expect(body.data?.permissions).toContain(SYSTEM_PERMISSION_CODES.DICT_QUERY)
         expect(body.data?.permissions).toContain('demo:product:query')
         expect(body.data?.permissions).toContain('tenant:tenant:query')
         expect(body.data?.permissions).toContain('bid:project:query')
         expect(body.data?.permissions).toContain('bid:proposal:manage')
+        expect(body.data?.permissions).toContain('bid:chapter:generate')
         expect(body.data?.permissions).toContain('infra:storage:query')
         expect(body.data?.permissions).toContain('kb:doc:query')
-        expect(body.data?.permissions?.length).toBe(72)
+        expect(body.data?.permissions?.length).toBe(74)
       })
   })
 
