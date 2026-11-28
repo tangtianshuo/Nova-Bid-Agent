@@ -75,9 +75,10 @@ export class RegisterService {
     })
 
     const env = this.configService.get<string>('env') ?? 'development'
-    this.logger.log(`注册邮箱验证码已签发：email=${email}，code=${env === 'production' ? '******' : code}`)
-    // 非生产环境返回 devCode 方便前后端联调与测试；生产环境不返回
-    return env === 'production' ? {} : { devCode: code }
+    const exposeDevCode = env !== 'production' || process.env.REGISTER_DEV_CODE_ENABLED === 'true'
+    this.logger.log(`注册邮箱验证码已签发：email=${email}，code=${exposeDevCode ? code : '******'}`)
+    // 非生产环境（或本地联调显式开启 REGISTER_DEV_CODE_ENABLED=true）返回 devCode 方便联调与测试；生产环境不返回
+    return exposeDevCode ? { devCode: code } : {}
   }
 
   /**

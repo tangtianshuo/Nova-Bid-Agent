@@ -126,6 +126,7 @@ services:
       GOTENBERG_URL: http://gotenberg:3000
       AI_MOCK_ENABLED: "${AI_MOCK_ENABLED:-true}"
       OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+      REGISTER_DEV_CODE_ENABLED: "${REGISTER_DEV_CODE_ENABLED:-true}"
     ports:
       - "18081:80"
     healthcheck:
@@ -184,6 +185,7 @@ services:
       GOTENBERG_URL: http://gotenberg:3000
       AI_MOCK_ENABLED: "${AI_MOCK_ENABLED:-true}"
       OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+      REGISTER_DEV_CODE_ENABLED: "${REGISTER_DEV_CODE_ENABLED:-true}"
 
 volumes:
   nova_bid_local_db:
