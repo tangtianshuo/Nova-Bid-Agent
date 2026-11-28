@@ -76,17 +76,21 @@ export class OpenAiCompatibleEmbeddingProvider implements IEmbeddingProvider {
       })
     }
 
+    const payload: Record<string, unknown> = {
+      model: endpoint.model,
+      input: texts,
+    }
+    // 仅对支持可变维度的 OpenAI text-embedding-3 系列携带 dimensions，避免 bge-m3 / Cloudflare Workers AI 报参数校验错
+    if (endpoint.model.includes('text-embedding-3'))
+      payload.dimensions = this.dimensions
+
     const resp = await fetch(`${endpoint.baseUrl}/embeddings`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${endpoint.apiKey}`,
       },
-      body: JSON.stringify({
-        model: endpoint.model,
-        input: texts,
-        dimensions: this.dimensions,
-      }),
+      body: JSON.stringify(payload),
     })
 
     if (!resp.ok) {
@@ -129,12 +133,15 @@ export class OpenAiCompatibleEmbeddingProvider implements IEmbeddingProvider {
         const mainKey = gateway.apiKey?.trim()
         const resolvedKey = embKey && embKey.length > 0 ? embKey : mainKey
         const resolvedModel = gateway.embeddingModel?.trim()
-        if (resolvedBase)
-          baseUrl = resolvedBase.replace(/\/$/, '')
-        if (resolvedKey)
-          apiKey = resolvedKey
-        if (resolvedModel)
-          model = resolvedModel
+        // 仅当租户显式配置了向量模型或独立向量 Key 时才走租户网关，避免仅配对话模型时误请求 /embeddings
+        if (resolvedModel || (embKey && embKey.length > 0)) {
+          if (resolvedBase)
+            baseUrl = resolvedBase.replace(/\/$/, '')
+          if (resolvedKey)
+            apiKey = resolvedKey
+          if (resolvedModel)
+            model = resolvedModel
+        }
       }
     }
 
