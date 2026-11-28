@@ -114,6 +114,9 @@
           <el-button size="small" @click="emit('prev-step')">
             返回 Step 3 调整目录
           </el-button>
+          <el-button size="small" type="warning" plain @click="auditDrawerVisible = true">
+            暗标合规体检
+          </el-button>
           <el-button size="small" type="primary" @click="exportDrawerVisible = true">
             整份导出
           </el-button>
@@ -149,6 +152,13 @@
       v-model="exportDrawerVisible"
       :proposal="proposal"
     />
+
+    <DarkBidAuditDrawer
+      v-model="auditDrawerVisible"
+      :proposal-id="proposal.id"
+      @locate-chapter="selectChapter"
+      @fixed="handleVersionRestored"
+    />
   </div>
 </template>
 
@@ -173,6 +183,7 @@ import { connectSse } from '@/api/sse'
 
 import AppendixGeneratorDialog from './AppendixGeneratorDialog.vue'
 import ChapterVersionDrawer from './ChapterVersionDrawer.vue'
+import DarkBidAuditDrawer from './DarkBidAuditDrawer.vue'
 import ExportProposalDrawer from './ExportProposalDrawer.vue'
 import RightAssistPanel from './RightAssistPanel.vue'
 import TiptapEditor from './TiptapEditor.vue'
@@ -205,6 +216,7 @@ const streamPreviewText = ref('')
 const versionDrawerVisible = ref(false)
 const appendixDialogVisible = ref(false)
 const exportDrawerVisible = ref(false)
+const auditDrawerVisible = ref(false)
 let sseController: AbortController | null = null
 
 const flatChapters = computed(() => {

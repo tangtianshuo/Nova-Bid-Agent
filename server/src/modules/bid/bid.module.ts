@@ -21,11 +21,14 @@ import { AppendixTableSkill } from './agent/skills/appendix-table.skill'
 import { ChapterIdeaSkill } from './agent/skills/chapter-idea.skill'
 import { ChapterIllustrationSkill } from './agent/skills/chapter-illustration.skill'
 import { ChapterWriteSkill } from './agent/skills/chapter-write.skill'
+import { DarkBidAuditSkill } from './agent/skills/dark-bid-audit.skill'
 import { OutlinePlanSkill } from './agent/skills/outline-plan.skill'
 import { OutlineRefineSkill } from './agent/skills/outline-refine.skill'
 import { SelectionEditSkill } from './agent/skills/selection-edit.skill'
 import { BidAppendixController } from './appendix/bid-appendix.controller'
 import { BidAppendixService } from './appendix/bid-appendix.service'
+import { BidAuditController } from './audit/bid-audit.controller'
+import { BidAuditService } from './audit/bid-audit.service'
 import { BidChapterController } from './chapter/bid-chapter.controller'
 import { BidChapterService } from './chapter/bid-chapter.service'
 import { BidDashboardController } from './dashboard/bid-dashboard.controller'
@@ -72,6 +75,7 @@ import { BidTaskHandler } from './worker/bid-task.handler'
     BidStylePresetController,
     BidChapterController,
     BidAppendixController,
+    BidAuditController,
     BidExportApprovalController,
     BidDashboardController,
   ],
@@ -86,11 +90,13 @@ import { BidTaskHandler } from './worker/bid-task.handler'
     SelectionEditSkill,
     AppendixTableSkill,
     ChapterIllustrationSkill,
+    DarkBidAuditSkill,
     BidOutlineAgent,
     BidWriterAgent,
     BidInlineEditAgent,
     BidChapterService,
     BidAppendixService,
+    BidAuditService,
     BidExportApprovalService,
     BidDashboardService,
     BidTaskHandler,
