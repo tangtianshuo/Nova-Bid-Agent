@@ -15,7 +15,7 @@
       <el-alert type="info" :closable="false" show-icon>
         <template #title>
           当前方案累计字数：<strong>{{ proposal.totalWords }}</strong> 字（目标 {{ proposal.targetPages }} 页）。
-          若开启导出审批，提交后须管理员放行；审批后修改正文将使旧审批自动失效。
+          可在「租户配置」中设置 <code>bid.export.approval_required</code> 与 <code>bid.export.free_word_threshold</code> 控制审批门槛；审批后修改正文将使旧审批自动失效。
         </template>
       </el-alert>
 
@@ -160,7 +160,14 @@ async function handleDownload(approvalId: string, fmt: 'docx' | 'pdf'): Promise<
     ElMessage.warning('该格式文件暂不可用')
     return
   }
-  window.open(url, '_blank')
+  const link = document.createElement('a')
+  link.href = url
+  link.target = '_blank'
+  link.rel = 'noopener noreferrer'
+  link.download = `${props.proposal.name || 'proposal'}.${fmt}`
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
 }
 
 function statusLabel(status: BidExportApprovalStatus): string {

@@ -304,12 +304,23 @@ export class BidExportApprovalService {
       .list(tenantId)
       .catch(() => [] as { configKey: string, configValue: Record<string, unknown> }[])
     const reqCfg = list.find(c => c.configKey === 'bid.export.approval_required')
+    const legacyCfg = list.find(c => c.configKey === 'bid.export.approval_enabled')
     const thresholdCfg = list.find(c => c.configKey === 'bid.export.free_word_threshold')
 
-    const rawReq = reqCfg?.configValue as { enabled?: boolean, value?: boolean } | undefined
+    const rawReq = (reqCfg?.configValue ?? legacyCfg?.configValue) as
+      | { enabled?: boolean, value?: boolean, wordThreshold?: number, freeThreshold?: number, threshold?: number }
+      | undefined
     const approvalRequired = Boolean(rawReq?.enabled ?? rawReq?.value ?? false)
-    const rawThreshold = thresholdCfg?.configValue as { threshold?: number, value?: number } | undefined
-    const freeThreshold = Number(rawThreshold?.threshold ?? rawThreshold?.value ?? 0) || 0
+    const rawThreshold = thresholdCfg?.configValue as { threshold?: number, value?: number, wordThreshold?: number } | undefined
+    const freeThreshold = Number(
+      rawThreshold?.threshold
+      ?? rawThreshold?.value
+      ?? rawThreshold?.wordThreshold
+      ?? rawReq?.freeThreshold
+      ?? rawReq?.wordThreshold
+      ?? rawReq?.threshold
+      ?? 0,
+    ) || 0
 
     return { approvalRequired, freeThreshold }
   }

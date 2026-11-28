@@ -512,7 +512,7 @@ defineExpose({ form, removeCriterion })
 <style scoped>
 .step2-layout {
   display: grid;
-  grid-template-columns: minmax(340px, 44%) 1fr;
+  grid-template-columns: minmax(280px, 40%) minmax(0, 1fr);
   gap: 14px;
   align-items: start;
 }
@@ -520,6 +520,7 @@ defineExpose({ form, removeCriterion })
 .left-preview-card,
 .right-editor-card {
   border-radius: var(--n1-radius);
+  min-width: 0;
 }
 
 .pane-header {
@@ -527,6 +528,7 @@ defineExpose({ form, removeCriterion })
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .pane-title {
@@ -538,6 +540,7 @@ defineExpose({ form, removeCriterion })
 .preview-toolbar {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 10px;
 }

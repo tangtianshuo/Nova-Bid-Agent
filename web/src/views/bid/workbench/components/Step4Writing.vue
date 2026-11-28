@@ -425,14 +425,26 @@ async function handleExportDocx(): Promise<void> {
 <style scoped>
 .step4-layout {
   display: grid;
-  grid-template-columns: 260px 1fr 310px;
+  grid-template-columns: 230px minmax(0, 1fr) 270px;
   gap: 12px;
   align-items: start;
+}
+
+.step4-layout > * {
+  min-width: 0;
+}
+
+@media (max-width: 1360px) {
+  .step4-layout {
+    grid-template-columns: 205px minmax(0, 1fr) 245px;
+    gap: 10px;
+  }
 }
 
 .left-outline-pane,
 .center-editor-pane {
   border-radius: var(--n1-radius);
+  min-width: 0;
 }
 
 .left-header,
@@ -461,7 +473,8 @@ async function handleExportDocx(): Promise<void> {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  max-height: 520px;
+  max-height: calc(100vh - 380px);
+  min-height: 220px;
   overflow-y: auto;
 }
 

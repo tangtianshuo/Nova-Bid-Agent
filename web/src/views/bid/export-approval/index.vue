@@ -87,7 +87,7 @@ const columns: N1TableColumn[] = [
   { field: 'deltaWords', title: '本轮新增字数', width: 120, align: 'right' },
   { field: 'cumulativeWords', title: '累计字数', width: 110, align: 'right' },
   { field: 'physicalPageCount', title: '物理页数', width: 95, align: 'right' },
-  { field: 'status', title: '审批状态', width: 130, slot: 'status' },
+  { field: 'status', title: '审批状态', width: 160, slot: 'status' },
   { field: 'rejectReason', title: '驳回原因', minWidth: 150 },
   { field: 'createTime', title: '申请时间', minWidth: 165, formatter: dateTimeFormatter },
   { field: 'action', title: '操作', width: 180, fixed: 'right', slot: 'action' },
@@ -154,8 +154,16 @@ async function handleReject(row: BidExportApprovalVO): Promise<void> {
 
 async function handleDownload(row: BidExportApprovalVO): Promise<void> {
   const dl = await getBidExportDownload(row.id)
-  if (dl.docxUrl)
-    window.open(dl.docxUrl, '_blank')
+  if (!dl.docxUrl)
+    return
+  const link = document.createElement('a')
+  link.href = dl.docxUrl
+  link.target = '_blank'
+  link.rel = 'noopener noreferrer'
+  link.download = `${row.proposalName || 'proposal'}.docx`
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
 }
 
 function statusLabel(status: BidExportApprovalStatus): string {

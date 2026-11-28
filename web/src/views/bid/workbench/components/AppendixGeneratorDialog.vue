@@ -8,7 +8,7 @@
   <el-dialog
     :model-value="modelValue"
     title="工程专项附表生成器（5 大高频表）"
-    width="860px"
+    width="min(920px, 92vw)"
     @update:model-value="emit('update:modelValue', $event)"
   >
     <div class="appendix-grid">
@@ -174,6 +174,7 @@ async function handleInsert(app: BidAppendixTableVO): Promise<void> {
   await insertBidAppendixToChapter(app.id, props.activeChapterId)
   ElMessage.success(`已将「${app.title}」插入当前章节正文`)
   emit('inserted')
+  emit('update:modelValue', false)
 }
 
 async function handleDelete(app: BidAppendixTableVO): Promise<void> {
@@ -186,8 +187,13 @@ async function handleDelete(app: BidAppendixTableVO): Promise<void> {
 <style scoped>
 .appendix-grid {
   display: grid;
-  grid-template-columns: 260px 1fr;
+  grid-template-columns: 240px minmax(0, 1fr);
   gap: 16px;
+}
+
+.appendix-left,
+.appendix-right {
+  min-width: 0;
 }
 
 .section-title {

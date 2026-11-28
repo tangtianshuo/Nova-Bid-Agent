@@ -449,7 +449,7 @@ defineExpose({ treeNodes, rescalePages, autoNumberAll })
 <style scoped>
 .step3-layout {
   display: grid;
-  grid-template-columns: minmax(300px, 34%) 1fr;
+  grid-template-columns: minmax(260px, 32%) minmax(0, 1fr);
   gap: 14px;
   align-items: start;
 }
@@ -457,6 +457,7 @@ defineExpose({ treeNodes, rescalePages, autoNumberAll })
 .left-ref-card,
 .right-outline-card {
   border-radius: var(--n1-radius);
+  min-width: 0;
 }
 
 .pane-header,
@@ -535,6 +536,7 @@ defineExpose({ treeNodes, rescalePages, autoNumberAll })
 .chapter-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -546,10 +548,12 @@ defineExpose({ treeNodes, rescalePages, autoNumberAll })
 .num-tag {
   min-width: 44px;
   text-align: center;
+  flex-shrink: 0;
 }
 
 .title-input {
   flex: 1;
+  min-width: 160px;
 }
 
 .budget-inputs {

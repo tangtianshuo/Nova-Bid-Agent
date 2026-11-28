@@ -317,19 +317,55 @@ export class LlmService {
     const combined = options.messages.map(m => m.content).join('\n')
     if (options.responseFormatJson) {
       if (combined.includes('appendixRows')) {
+        if (combined.includes('附表类型：labor')) {
+          return JSON.stringify({
+            appendixRows: [
+              { trade: '测量放线工', stage1: '6', stage2: '4', stage3: '2', stage4: '2' },
+              { trade: '土方及路基工', stage1: '12', stage2: '28', stage3: '8', stage4: '4' },
+              { trade: '管网及混凝土工', stage1: '8', stage2: '32', stage3: '16', stage4: '6' },
+              { trade: '沥青摊铺与安全巡检工', stage1: '4', stage2: '10', stage3: '22', stage4: '12' },
+            ],
+            chartConfig: null,
+          })
+        }
+        if (combined.includes('附表类型：instrument')) {
+          return JSON.stringify({
+            appendixRows: [
+              { seq: '1', name: '全站仪', model: 'TS09 Plus', qty: '2', origin: '国产', year: '2024', usage: '道路中线及高程放样' },
+              { seq: '2', name: '电子水准仪', model: 'DSZ2', qty: '3', origin: '国产', year: '2024', usage: '路基标高与沉降观测' },
+              { seq: '3', name: '核子密度仪', model: 'MC-3', qty: '2', origin: '国产', year: '2025', usage: '压实度现场快速检测' },
+            ],
+            chartConfig: null,
+          })
+        }
+        if (combined.includes('附表类型：temp_site')) {
+          return JSON.stringify({
+            appendixRows: [
+              { purpose: '项目经理部及会议室', area: '320', location: 'K0+200 路线北侧红线外', duration: '全工期' },
+              { purpose: '钢筋及管材加工堆放场', area: '600', location: 'K1+100 临时征地区域', duration: '第1~5月' },
+              { purpose: '试验室及安全体验区', area: '180', location: '项目部东侧硬化场地', duration: '全工期' },
+            ],
+            chartConfig: null,
+          })
+        }
+        if (combined.includes('附表类型：schedule')) {
+          const tableData = [
+            { id: 2, workName: '施工准备与测量放线', workTime: 10, startTime: '2026-03-01', endTime: '2026-03-10', afterWork: [3], labor: '15人' },
+            { id: 3, workName: '土石方及地基基础工程', workTime: 30, startTime: '2026-03-11', endTime: '2026-04-09', afterWork: [4], labor: '45人' },
+            { id: 4, workName: '主体结构及配套安装', workTime: 50, startTime: '2026-04-10', endTime: '2026-05-29', afterWork: [], labor: '60人' },
+          ]
+          return JSON.stringify({
+            appendixRows: tableData,
+            chartConfig: { tableData },
+          })
+        }
         return JSON.stringify({
           appendixRows: [
             { seq: '1', name: '履带式挖掘机', model: 'PC200-8', qty: '4', origin: '国产', year: '2024', power: '110', remark: '主力土方开挖' },
             { seq: '2', name: '自卸汽车', model: '20T', qty: '8', origin: '国产', year: '2024', power: '220', remark: '土方倒运' },
             { seq: '3', name: '压路机', model: 'XS203J', qty: '2', origin: '国产', year: '2025', power: '128', remark: '路基碾压' },
           ],
-          chartConfig: {
-            tableData: [
-              { id: 2, workName: '施工准备与测量放线', workTime: 10, startTime: '2026-03-01', endTime: '2026-03-10', afterWork: [3], labor: '15人' },
-              { id: 3, workName: '土石方及地基基础工程', workTime: 30, startTime: '2026-03-11', endTime: '2026-04-09', afterWork: [4], labor: '45人' },
-              { id: 4, workName: '主体结构及配套安装', workTime: 50, startTime: '2026-04-10', endTime: '2026-05-29', afterWork: [], labor: '60人' },
-            ],
-          },
+          chartConfig: null,
         })
       }
       if (combined.includes('outlineChapters')) {
