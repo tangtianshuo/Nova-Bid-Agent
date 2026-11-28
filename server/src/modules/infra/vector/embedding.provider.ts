@@ -76,39 +76,47 @@ export class OpenAiCompatibleEmbeddingProvider implements IEmbeddingProvider {
       })
     }
 
-    const payload: Record<string, unknown> = {
-      model: endpoint.model,
-      input: texts,
-    }
-    // 仅对支持可变维度的 OpenAI text-embedding-3 系列携带 dimensions，避免 bge-m3 / Cloudflare Workers AI 报参数校验错
-    if (endpoint.model.includes('text-embedding-3'))
-      payload.dimensions = this.dimensions
+    const BATCH_SIZE = 20
+    const allVectors: number[][] = []
 
-    const resp = await fetch(`${endpoint.baseUrl}/embeddings`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${endpoint.apiKey}`,
-      },
-      body: JSON.stringify(payload),
-    })
+    for (let offset = 0; offset < texts.length; offset += BATCH_SIZE) {
+      const batch = texts.slice(offset, offset + BATCH_SIZE)
+      const payload: Record<string, unknown> = {
+        model: endpoint.model,
+        input: batch,
+      }
+      // 仅对支持可变维度的 OpenAI text-embedding-3 系列携带 dimensions，避免 bge-m3 / Cloudflare Workers AI 报参数校验错
+      if (endpoint.model.includes('text-embedding-3'))
+        payload.dimensions = this.dimensions
 
-    if (!resp.ok) {
-      const errText = await resp.text().catch(() => '')
-      this.logger.error(`Embedding API 调用失败（HTTP ${resp.status}）：${errText.slice(0, 300)}`)
-      throw businessError(InfraErrorCode.VECTOR_EMBEDDING_FAILED.message, {
-        code: InfraErrorCode.VECTOR_EMBEDDING_FAILED,
+      const resp = await fetch(`${endpoint.baseUrl}/embeddings`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${endpoint.apiKey}`,
+        },
+        body: JSON.stringify(payload),
       })
+
+      if (!resp.ok) {
+        const errText = await resp.text().catch(() => '')
+        this.logger.error(`Embedding API 调用失败（HTTP ${resp.status}）：${errText.slice(0, 300)}`)
+        throw businessError(InfraErrorCode.VECTOR_EMBEDDING_FAILED.message, {
+          code: InfraErrorCode.VECTOR_EMBEDDING_FAILED,
+        })
+      }
+
+      const json = await resp.json() as { data?: { index: number, embedding: number[] }[] }
+      const rows = [...(json.data ?? [])].sort((a, b) => a.index - b.index)
+      if (rows.length !== batch.length) {
+        throw businessError(InfraErrorCode.VECTOR_EMBEDDING_FAILED.message, {
+          code: InfraErrorCode.VECTOR_EMBEDDING_FAILED,
+        })
+      }
+      allVectors.push(...rows.map(row => row.embedding))
     }
 
-    const json = await resp.json() as { data?: { index: number, embedding: number[] }[] }
-    const rows = [...(json.data ?? [])].sort((a, b) => a.index - b.index)
-    if (rows.length !== texts.length) {
-      throw businessError(InfraErrorCode.VECTOR_EMBEDDING_FAILED.message, {
-        code: InfraErrorCode.VECTOR_EMBEDDING_FAILED,
-      })
-    }
-    return rows.map(row => row.embedding)
+    return allVectors
   }
 
   private async resolveEndpoint(): Promise<{ baseUrl: string, apiKey: string, model: string }> {

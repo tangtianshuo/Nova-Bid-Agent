@@ -53,6 +53,32 @@ function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;')
 }
 
+/** 将行内 **加粗** 语法渲染为 HTML <strong> */
+function renderInlineHtml(text: string): string {
+  const escaped = escapeHtml(text)
+  return escaped.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+}
+
+/** 将行内 **加粗** 语法拆分为 ProseMirror text/bold 节点数组 */
+function parseInlinePmNodes(text: string): Record<string, unknown>[] {
+  if (!text)
+    return []
+  const nodes: Record<string, unknown>[] = []
+  const regex = /\*\*([^*\n]+)\*\*/g
+  let lastIndex = 0
+  let match: RegExpExecArray | null
+  while ((match = regex.exec(text)) !== null) {
+    if (match.index > lastIndex)
+      nodes.push({ type: 'text', text: text.slice(lastIndex, match.index) })
+    if (match[1])
+      nodes.push({ type: 'text', text: match[1], marks: [{ type: 'bold' }] })
+    lastIndex = match.index + match[0].length
+  }
+  if (lastIndex < text.length)
+    nodes.push({ type: 'text', text: text.slice(lastIndex) })
+  return nodes.length > 0 ? nodes : [{ type: 'text', text }]
+}
+
 /** 将 AI 生成的 Markdown 转为 Tiptap 兼容 HTML 与 ProseMirror JSON AST */
 export function markdownToHtmlAndTiptapJson(markdown: string): {
   html: string
@@ -137,22 +163,22 @@ export function markdownToHtmlAndTiptapJson(markdown: string): {
         items.push(lines[i].trim().replace(/^[-*]\s+/, '').trim())
         i++
       }
-      htmlParts.push(`<ul>${items.map(item => `<li><p>${escapeHtml(item)}</p></li>`).join('')}</ul>`)
+      htmlParts.push(`<ul>${items.map(item => `<li><p>${renderInlineHtml(item)}</p></li>`).join('')}</ul>`)
       pmContent.push({
         type: 'bulletList',
         content: items.map(item => ({
           type: 'listItem',
-          content: [{ type: 'paragraph', content: [{ type: 'text', text: item }] }],
+          content: [{ type: 'paragraph', content: parseInlinePmNodes(item) }],
         })),
       })
       continue
     }
 
     // 普通段落
-    htmlParts.push(`<p>${escapeHtml(line)}</p>`)
+    htmlParts.push(`<p>${renderInlineHtml(line)}</p>`)
     pmContent.push({
       type: 'paragraph',
-      content: [{ type: 'text', text: line }],
+      content: parseInlinePmNodes(line),
     })
     i++
   }

@@ -205,6 +205,11 @@
             :placeholder="aiForm.hasImageApiKey ? `已配置独立 Key（${aiForm.maskedImageApiKey}）` : '留空默认复用主 API Key'"
           />
         </el-form-item>
+        <el-form-item v-if="aiForm.hasImageApiKey" label="清除生图 Key">
+          <el-checkbox v-model="aiForm.clearImageApiKey">
+            清空独立生图 Key（恢复复用主 API Key）
+          </el-checkbox>
+        </el-form-item>
 
         <el-divider content-position="left">
           知识库向量模型（默认复用主网关）
@@ -222,6 +227,11 @@
             show-password
             :placeholder="aiForm.hasEmbeddingApiKey ? `已配置独立 Key（${aiForm.maskedEmbeddingApiKey}）` : '留空默认复用主 API Key'"
           />
+        </el-form-item>
+        <el-form-item v-if="aiForm.hasEmbeddingApiKey" label="清除向量 Key">
+          <el-checkbox v-model="aiForm.clearEmbeddingApiKey">
+            清空独立向量 Key（恢复复用主 API Key）
+          </el-checkbox>
         </el-form-item>
       </el-form>
       <template #footer>
