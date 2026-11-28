@@ -151,6 +151,26 @@ export async function inlineEditBidChapter(
   return data
 }
 
+export type EngineeringIllustrationScene = 'process' | 'safety' | 'layout' | 'structure'
+
+export interface BidChapterGeneratedImageVO {
+  imageId: string | null
+  fileId: string
+  url: string
+  caption: string
+  revisedPrompt: string
+  model: string
+  isMock: boolean
+}
+
+export async function generateBidChapterImage(
+  chapterId: string,
+  payload: { scene: EngineeringIllustrationScene, customPrompt?: string },
+): Promise<BidChapterGeneratedImageVO> {
+  const { data } = await http.post<BidChapterGeneratedImageVO>(`/bid/chapter/${chapterId}/generate-image`, payload)
+  return data
+}
+
 export async function listBidChapterVersions(chapterId: string): Promise<BidChapterVersionVO[]> {
   const { data } = await http.get<BidChapterVersionVO[]>(`/bid/chapter/${chapterId}/versions`)
   return data

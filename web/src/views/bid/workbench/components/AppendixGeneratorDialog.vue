@@ -74,6 +74,23 @@
                 show-overflow-tooltip
               />
             </el-table>
+
+            <div v-if="app.appendixType === 'schedule' && getGanttBars(app).length > 0" class="gantt-preview">
+              <div class="gantt-title">
+                可视化横道图预览（整份导出时自动渲染高清图写入 Word）
+              </div>
+              <div v-for="bar in getGanttBars(app)" :key="bar.workName" class="gantt-row">
+                <span class="gantt-label" :title="bar.workName">{{ bar.workName }}</span>
+                <div class="gantt-track">
+                  <div
+                    class="gantt-bar"
+                    :style="{ left: `${bar.leftPct}%`, width: `${bar.widthPct}%` }"
+                  >
+                    {{ bar.workTime }}天
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -182,6 +199,26 @@ async function handleDelete(app: BidAppendixTableVO): Promise<void> {
   ElMessage.success('附表已删除')
   await loadAppendices()
 }
+
+function getGanttBars(app: BidAppendixTableVO): { workName: string, workTime: number, leftPct: number, widthPct: number }[] {
+  const raw = (app.chartConfig as { tableData?: { workName?: string, workTime?: number }[] } | null)?.tableData
+  if (!Array.isArray(raw) || raw.length === 0)
+    return []
+  const total = raw.reduce((sum, item) => sum + Math.max(1, Number(item.workTime) || 10), 0) || 1
+  let cursor = 0
+  return raw.slice(0, 8).map((item, idx) => {
+    const days = Math.max(1, Number(item.workTime) || 10)
+    const leftPct = Number(((cursor / total) * 100).toFixed(1))
+    const widthPct = Math.max(10, Number(((days / total) * 100).toFixed(1)))
+    cursor += days
+    return {
+      workName: item.workName || `工序 ${idx + 1}`,
+      workTime: days,
+      leftPct,
+      widthPct,
+    }
+  })
+}
 </script>
 
 <style scoped>
@@ -245,5 +282,59 @@ async function handleDelete(app: BidAppendixTableVO): Promise<void> {
 .card-btns {
   display: flex;
   gap: 6px;
+}
+
+.gantt-preview {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: var(--n1-radius);
+  background: var(--n1-fill-hover);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gantt-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--n1-text-2);
+}
+
+.gantt-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.gantt-label {
+  width: 120px;
+  flex-shrink: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--n1-text-1);
+}
+
+.gantt-track {
+  position: relative;
+  flex: 1;
+  height: 18px;
+  background: var(--n1-bg-card);
+  border: 1px solid var(--n1-border);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.gantt-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--el-color-primary);
+  color: #fff;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+  border-radius: 2px;
 }
 </style>

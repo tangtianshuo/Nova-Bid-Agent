@@ -142,22 +142,26 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="aiVisible" title="配置租户 AI 网关（New-API / OpenAI 兼容）" width="540px">
+    <el-dialog v-model="aiVisible" title="配置租户 AI 网关（New-API / OpenAI 兼容多模态）" width="600px">
       <el-alert
         type="info"
         :closable="false"
         show-icon
         style="margin-bottom: 14px"
-        title="由平台管理员统一为租户分配 New-API / OpenAI 兼容网关密钥；未配置时自动回落到平台默认环境变量。"
+        title="默认使用统一主网关 Base URL 与 API Key 调度对话/推理/生图/向量模型；生图与向量均可按需自由修改独立地址与密钥。"
       />
-      <el-form :model="aiForm" label-width="110px">
+      <el-form :model="aiForm" label-width="115px">
         <el-form-item label="目标租户">
           <strong>{{ aiTargetName }}</strong>
         </el-form-item>
-        <el-form-item label="网关地址">
+
+        <el-divider content-position="left">
+          主网关（对话与推理）
+        </el-divider>
+        <el-form-item label="主网关地址">
           <el-input v-model="aiForm.baseUrl" placeholder="例如 https://newapi.example.com/v1" clearable />
         </el-form-item>
-        <el-form-item label="API Key">
+        <el-form-item label="主 API Key">
           <el-input
             v-model="aiForm.apiKey"
             type="password"
@@ -165,19 +169,65 @@
             :placeholder="aiForm.hasApiKey ? `已配置（${aiForm.maskedApiKey}），留空保留原密钥` : '请输入 sk-...'"
           />
         </el-form-item>
-        <el-form-item v-if="aiForm.hasApiKey" label="清除密钥">
+        <el-form-item v-if="aiForm.hasApiKey" label="清除主密钥">
           <el-checkbox v-model="aiForm.clearApiKey">
-            清空当前已保存的 API Key（恢复使用平台默认配置）
+            清空主 API Key（恢复使用平台默认配置）
           </el-checkbox>
         </el-form-item>
-        <el-form-item label="默认模型">
+        <el-form-item label="默认对话模型">
           <el-input v-model="aiForm.model" placeholder="例如 deepseek-chat / gpt-4o-mini" clearable />
         </el-form-item>
-        <el-form-item label="推理模型">
-          <el-input v-model="aiForm.reasoningModel" placeholder="可选，用于复杂大纲/附表规划，如 deepseek-reasoner" clearable />
+        <el-form-item label="推理规划模型">
+          <el-input v-model="aiForm.reasoningModel" placeholder="可选，用于大纲/附表规划，如 deepseek-reasoner" clearable />
+        </el-form-item>
+
+        <el-divider content-position="left">
+          文生图模型（默认复用主网关）
+        </el-divider>
+        <el-form-item label="生图模型名">
+          <el-input v-model="aiForm.imageModel" placeholder="例如 gpt-image-1 / flux-pro / wanx-v1" clearable />
+        </el-form-item>
+        <el-form-item label="默认图片尺寸">
+          <el-select v-model="aiForm.imageSize" placeholder="默认 1024x1024" clearable style="width: 100%">
+            <el-option label="1024x1024（标准方图）" value="1024x1024" />
+            <el-option label="1280x720（工程横幅 16:9）" value="1280x720" />
+            <el-option label="1792x1024（宽幅场布图）" value="1792x1024" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="独立生图地址">
+          <el-input v-model="aiForm.imageBaseUrl" placeholder="留空默认复用主网关地址，可自由修改" clearable />
+        </el-form-item>
+        <el-form-item label="独立生图 Key">
+          <el-input
+            v-model="aiForm.imageApiKey"
+            type="password"
+            show-password
+            :placeholder="aiForm.hasImageApiKey ? `已配置独立 Key（${aiForm.maskedImageApiKey}）` : '留空默认复用主 API Key'"
+          />
+        </el-form-item>
+
+        <el-divider content-position="left">
+          知识库向量模型（默认复用主网关）
+        </el-divider>
+        <el-form-item label="向量模型名">
+          <el-input v-model="aiForm.embeddingModel" placeholder="例如 text-embedding-3-small / bge-m3" clearable />
+        </el-form-item>
+        <el-form-item label="独立向量地址">
+          <el-input v-model="aiForm.embeddingBaseUrl" placeholder="留空默认复用主网关地址，可自由修改" clearable />
+        </el-form-item>
+        <el-form-item label="独立向量 Key">
+          <el-input
+            v-model="aiForm.embeddingApiKey"
+            type="password"
+            show-password
+            :placeholder="aiForm.hasEmbeddingApiKey ? `已配置独立 Key（${aiForm.maskedEmbeddingApiKey}）` : '留空默认复用主 API Key'"
+          />
         </el-form-item>
       </el-form>
       <template #footer>
+        <el-button :loading="aiTesting" @click="handleAiTest">
+          测试连通性
+        </el-button>
         <el-button @click="aiVisible = false">
           取消
         </el-button>
@@ -200,6 +250,7 @@ import {
   getTenantAiConfig,
   getTenantPage,
   saveTenantAiConfig,
+  testTenantAiConfig,
   updateTenant,
 } from '@/api/tenant/tenant'
 import type { TenantType, TenantVO } from '@/api/tenant/tenant'
@@ -254,6 +305,7 @@ const adjustForm = reactive({ tenantId: '', amount: 100, remark: '' })
 
 const aiVisible = ref(false)
 const aiSaving = ref(false)
+const aiTesting = ref(false)
 const aiTargetId = ref('')
 const aiTargetName = ref('')
 const aiForm = reactive({
@@ -264,6 +316,19 @@ const aiForm = reactive({
   reasoningModel: '',
   hasApiKey: false,
   maskedApiKey: '',
+  imageModel: '',
+  imageSize: '',
+  imageBaseUrl: '',
+  imageApiKey: '',
+  clearImageApiKey: false,
+  hasImageApiKey: false,
+  maskedImageApiKey: '',
+  embeddingModel: '',
+  embeddingBaseUrl: '',
+  embeddingApiKey: '',
+  clearEmbeddingApiKey: false,
+  hasEmbeddingApiKey: false,
+  maskedEmbeddingApiKey: '',
 })
 
 onMounted(loadTable)
@@ -414,25 +479,65 @@ async function openAiConfig(row: TenantVO): Promise<void> {
   aiTargetName.value = row.name
   aiForm.apiKey = ''
   aiForm.clearApiKey = false
+  aiForm.imageApiKey = ''
+  aiForm.clearImageApiKey = false
+  aiForm.embeddingApiKey = ''
+  aiForm.clearEmbeddingApiKey = false
   const cfg = await getTenantAiConfig(row.id)
   aiForm.baseUrl = cfg.baseUrl
   aiForm.model = cfg.model
   aiForm.reasoningModel = cfg.reasoningModel
   aiForm.hasApiKey = cfg.hasApiKey
   aiForm.maskedApiKey = cfg.maskedApiKey
+  aiForm.imageModel = cfg.imageModel
+  aiForm.imageSize = cfg.imageSize
+  aiForm.imageBaseUrl = cfg.imageBaseUrl
+  aiForm.hasImageApiKey = cfg.hasImageApiKey
+  aiForm.maskedImageApiKey = cfg.maskedImageApiKey
+  aiForm.embeddingModel = cfg.embeddingModel
+  aiForm.embeddingBaseUrl = cfg.embeddingBaseUrl
+  aiForm.hasEmbeddingApiKey = cfg.hasEmbeddingApiKey
+  aiForm.maskedEmbeddingApiKey = cfg.maskedEmbeddingApiKey
   aiVisible.value = true
+}
+
+function buildAiPayload() {
+  return {
+    baseUrl: aiForm.baseUrl.trim(),
+    apiKey: aiForm.apiKey.trim() || undefined,
+    clearApiKey: aiForm.clearApiKey,
+    model: aiForm.model.trim(),
+    reasoningModel: aiForm.reasoningModel.trim(),
+    imageModel: aiForm.imageModel.trim(),
+    imageSize: aiForm.imageSize.trim(),
+    imageBaseUrl: aiForm.imageBaseUrl.trim(),
+    imageApiKey: aiForm.imageApiKey.trim() || undefined,
+    clearImageApiKey: aiForm.clearImageApiKey,
+    embeddingModel: aiForm.embeddingModel.trim(),
+    embeddingBaseUrl: aiForm.embeddingBaseUrl.trim(),
+    embeddingApiKey: aiForm.embeddingApiKey.trim() || undefined,
+    clearEmbeddingApiKey: aiForm.clearEmbeddingApiKey,
+  }
+}
+
+async function handleAiTest(): Promise<void> {
+  aiTesting.value = true
+  try {
+    const res = await testTenantAiConfig(aiTargetId.value, buildAiPayload())
+    if (res.ok)
+      ElMessage.success(res.message)
+    else
+      ElMessage.error(res.message)
+  }
+  finally {
+    aiTesting.value = false
+  }
 }
 
 async function handleAiSave(): Promise<void> {
   aiSaving.value = true
   try {
-    await saveTenantAiConfig(aiTargetId.value, {
-      baseUrl: aiForm.baseUrl.trim(),
-      apiKey: aiForm.apiKey.trim() || undefined,
-      clearApiKey: aiForm.clearApiKey,
-      model: aiForm.model.trim(),
-      reasoningModel: aiForm.reasoningModel.trim(),
-    })
+    await saveTenantAiConfig(aiTargetId.value, buildAiPayload())
     ElMessage.success('租户 AI 网关配置已保存（密钥已加密存储）')
     aiVisible.value = false
   }

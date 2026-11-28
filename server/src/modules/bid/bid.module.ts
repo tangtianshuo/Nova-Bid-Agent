@@ -9,6 +9,7 @@ import { TypeOrmModule } from '@nestjs/typeorm'
 
 import { FileAssetEntity } from '../infra/entities/file-asset.entity'
 import { KbDocumentEntity } from '../kb/entities/kb-document.entity'
+import { KbImageEntity } from '../kb/entities/kb-image.entity'
 import { KbProductEntity } from '../kb/entities/kb-product.entity'
 import { DeptEntity } from '../system/entities/dept.entity'
 import { UserEntity } from '../system/entities/user.entity'
@@ -18,6 +19,7 @@ import { BidOutlineAgent } from './agent/orchestrator/bid-outline.agent'
 import { BidWriterAgent } from './agent/orchestrator/bid-writer.agent'
 import { AppendixTableSkill } from './agent/skills/appendix-table.skill'
 import { ChapterIdeaSkill } from './agent/skills/chapter-idea.skill'
+import { ChapterIllustrationSkill } from './agent/skills/chapter-illustration.skill'
 import { ChapterWriteSkill } from './agent/skills/chapter-write.skill'
 import { OutlinePlanSkill } from './agent/skills/outline-plan.skill'
 import { OutlineRefineSkill } from './agent/skills/outline-refine.skill'
@@ -58,6 +60,7 @@ import { BidTaskHandler } from './worker/bid-task.handler'
       BidExportApprovalEntity,
       FileAssetEntity,
       KbDocumentEntity,
+      KbImageEntity,
       KbProductEntity,
       DeptEntity,
       UserEntity,
@@ -82,6 +85,7 @@ import { BidTaskHandler } from './worker/bid-task.handler'
     ChapterWriteSkill,
     SelectionEditSkill,
     AppendixTableSkill,
+    ChapterIllustrationSkill,
     BidOutlineAgent,
     BidWriterAgent,
     BidInlineEditAgent,

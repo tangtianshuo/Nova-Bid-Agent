@@ -13,6 +13,7 @@ import {
   Footer,
   Header,
   HeadingLevel,
+  ImageRun,
   Packer,
   PageNumber,
   Paragraph,
@@ -45,11 +46,19 @@ export interface BidWordStyleOptions {
   marginMm?: { top?: number, bottom?: number, left?: number, right?: number }
 }
 
+export interface BidWordSectionImageInput {
+  buffer: Buffer
+  caption?: string
+  width?: number
+  height?: number
+}
+
 export interface BidWordSectionInput {
   level: 1 | 2 | 3 | 4 | 5 | 6
   title: string
   paragraphs?: string[]
   tables?: { headers: string[], rows: string[][] }[]
+  images?: BidWordSectionImageInput[]
 }
 
 export interface BidWordDocumentInput {
@@ -289,6 +298,40 @@ export class WordRenderService {
             rows: tableRows,
           }),
         )
+      }
+
+      for (const img of sec.images ?? []) {
+        children.push(
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            spacing: { before: 160, after: 80 },
+            children: [
+              new ImageRun({
+                type: 'png',
+                data: img.buffer,
+                transformation: {
+                  width: img.width ?? 480,
+                  height: img.height ?? 270,
+                },
+              }),
+            ],
+          }),
+        )
+        if (img.caption) {
+          children.push(
+            new Paragraph({
+              alignment: AlignmentType.CENTER,
+              spacing: { after: 160 },
+              children: [
+                new TextRun({
+                  text: clean(img.caption),
+                  size: Math.max(18, bodySizeHalfPt - 4),
+                  font: bodyFont,
+                }),
+              ],
+            }),
+          )
+        }
       }
     })
 

@@ -8,6 +8,7 @@ import { Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
 import type { Repository } from 'typeorm'
 
+import { ImageGenService, type GanttBarItem } from '../../infra/ai/image-gen.service'
 import { LlmService } from '../../infra/ai/llm.service'
 import { DocumentParserService } from '../../infra/doc/document-parser.service'
 import { WordRenderService } from '../../infra/doc/word-render.service'
@@ -131,6 +132,8 @@ export class BidTaskHandler implements OnModuleInit {
     private readonly appendixSkill?: AppendixTableSkill,
     @Optional()
     private readonly wordRenderService?: WordRenderService,
+    @Optional()
+    private readonly imageGenService?: ImageGenService,
   ) {}
 
   onModuleInit(): void {
@@ -656,10 +659,24 @@ export class BidTaskHandler implements OnModuleInit {
       }),
     )
 
+    const style = mergeBidStyleConfig(proposal.styleConfig)
     for (const app of appendices) {
       const cols = app.columnsSchema ?? []
       if (cols.length === 0)
         continue
+      const appendixImages: { buffer: Buffer, caption?: string, width?: number, height?: number }[] = []
+      if (app.appendixType === 'schedule' && this.imageGenService) {
+        const rawChart = app.chartConfig as { tableData?: GanttBarItem[] } | null
+        const ganttItems = Array.isArray(rawChart?.tableData) ? rawChart.tableData : []
+        if (ganttItems.length > 0) {
+          appendixImages.push({
+            buffer: this.imageGenService.renderGanttPng(ganttItems, style.darkBidMode),
+            caption: `附图：${app.title}（工程进度横道图）`,
+            width: 520,
+            height: 240,
+          })
+        }
+      }
       sections.push({
         level: 2,
         title: app.title,
@@ -669,10 +686,10 @@ export class BidTaskHandler implements OnModuleInit {
             rows: (app.rowsData ?? []).map(r => cols.map(c => String(r[c.key] ?? ''))),
           },
         ],
+        images: appendixImages.length > 0 ? appendixImages : undefined,
       })
     }
 
-    const style = mergeBidStyleConfig(proposal.styleConfig)
     await helpers.reportProgress(55, '正在编译暗标 Word (.docx) 并尝试 Gotenberg 精确算页')
 
     const wordInput = {

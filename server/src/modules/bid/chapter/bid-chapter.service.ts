@@ -14,10 +14,13 @@ import { PLATFORM_TENANT_ID } from '../../../common/constants/tenant.constants'
 import { requestContext } from '../../../common/context/request-context'
 import { businessError } from '../../../common/exceptions/business-error'
 import { WordRenderService } from '../../infra/doc/word-render.service'
+import { TenantStorageService } from '../../infra/storage/tenant-storage.service'
 import { TenantTaskService } from '../../infra/task/tenant-task.service'
+import { KbImageEntity } from '../../kb/entities/kb-image.entity'
 import { DataScopeService } from '../../system/data-scope.service'
 import { BidInlineEditAgent } from '../agent/orchestrator/bid-inline-edit.agent'
 import { countBidWords } from '../agent/prompts/bid-prompt-fragments'
+import { ChapterIllustrationSkill } from '../agent/skills/chapter-illustration.skill'
 import {
   BID_CHAPTER_GENERATE_CREDITS,
   BID_OUTLINE_GENERATE_CREDITS,
@@ -36,6 +39,8 @@ import type {
   BidChapterBatchSaveDto,
   BidChapterDetailVo,
   BidChapterGenerateDto,
+  BidChapterGeneratedImageVo,
+  BidChapterGenerateImageDto,
   BidChapterSaveContentDto,
   BidChapterTreeNodeVo,
   BidChapterTreeResultVo,
@@ -66,6 +71,13 @@ export class BidChapterService {
     @Optional()
     @InjectRepository(BidExportApprovalEntity)
     private readonly approvalRepo?: Repository<BidExportApprovalEntity>,
+    @Optional()
+    private readonly illustrationSkill?: ChapterIllustrationSkill,
+    @Optional()
+    private readonly storageService?: TenantStorageService,
+    @Optional()
+    @InjectRepository(KbImageEntity)
+    private readonly kbImageRepo?: Repository<KbImageEntity>,
   ) {}
 
   /** Step 3：提交 AI 量化目录规划与细化任务 */
@@ -425,6 +437,78 @@ export class BidChapterService {
         customRequirement: dto.customRequirement,
       },
     )
+  }
+
+  /** 生成当前章节工程配图并沉淀至租户企业图库 */
+  async generateChapterImage(
+    chapterId: string,
+    dto: BidChapterGenerateImageDto,
+  ): Promise<BidChapterGeneratedImageVo> {
+    const tenantId = requestContext.getTenantIdOrPlatform()
+    const chapter = await this.getAccessibleChapter(chapterId, tenantId)
+    const proposal = await this.getAccessibleProposal(chapter.proposalId, tenantId)
+    const project = await this.projectRepo.findOne({ where: { id: proposal.projectId, tenantId } })
+    const style = mergeBidStyleConfig(proposal.styleConfig)
+
+    if (!this.illustrationSkill || !this.storageService)
+      throw businessError('AI 配图服务或对象存储未就绪')
+
+    const generated = await this.illustrationSkill.execute(
+      {
+        tenantId,
+        projectId: proposal.projectId,
+        proposalId: proposal.id,
+      },
+      {
+        projectTitle: project?.title ?? proposal.name,
+        chapterTitle: chapter.title,
+        scene: dto.scene,
+        customPrompt: dto.customPrompt,
+        darkBidMode: style.darkBidMode,
+      },
+    )
+
+    const safeTitle = generated.caption.replace(/[\\/:*?"<>|]/g, '_').slice(0, 80)
+    const savedAsset = await this.storageService.saveBuffer({
+      tenantId,
+      category: 'kb_img',
+      originalName: `${safeTitle}.png`,
+      mimeType: generated.mimeType,
+      buffer: generated.buffer,
+      bizType: 'bid_chapter_image',
+      bizId: chapter.id,
+    })
+
+    let imageId: string | null = null
+    if (this.kbImageRepo) {
+      const savedImg = await this.kbImageRepo.save(
+        this.kbImageRepo.create({
+          tenantId,
+          categoryId: null,
+          fileAssetId: savedAsset.id,
+          sourceDocId: null,
+          title: generated.caption.slice(0, 180),
+          caption: generated.revisedPrompt.slice(0, 1000),
+          tags: ['ai_generated', dto.scene],
+          width: 640,
+          height: 360,
+          parseStatus: 'ready',
+        }),
+      )
+      imageId = savedImg.id
+    }
+
+    const presigned = await this.storageService.presignDownload(savedAsset.id, tenantId)
+
+    return {
+      imageId,
+      fileId: savedAsset.id,
+      url: presigned.downloadUrl,
+      caption: generated.caption,
+      revisedPrompt: generated.revisedPrompt,
+      model: generated.model,
+      isMock: generated.isMock,
+    }
   }
 
   /** 查询章节历史版本列表 */

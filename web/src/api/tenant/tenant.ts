@@ -100,6 +100,15 @@ export interface TenantAiConfigVO {
   reasoningModel: string
   hasApiKey: boolean
   maskedApiKey: string
+  imageModel: string
+  imageSize: string
+  imageBaseUrl: string
+  hasImageApiKey: boolean
+  maskedImageApiKey: string
+  embeddingModel: string
+  embeddingBaseUrl: string
+  hasEmbeddingApiKey: boolean
+  maskedEmbeddingApiKey: string
 }
 
 export interface TenantAiConfigSaveData {
@@ -108,6 +117,23 @@ export interface TenantAiConfigSaveData {
   clearApiKey?: boolean
   model?: string
   reasoningModel?: string
+  imageModel?: string
+  imageSize?: string
+  imageBaseUrl?: string
+  imageApiKey?: string
+  clearImageApiKey?: boolean
+  embeddingModel?: string
+  embeddingBaseUrl?: string
+  embeddingApiKey?: string
+  clearEmbeddingApiKey?: boolean
+}
+
+export interface TenantAiConfigTestVO {
+  ok: boolean
+  mode: 'live' | 'mock'
+  latencyMs: number
+  message: string
+  modelsCount?: number
 }
 
 export async function getTenantAiConfig(tenantId: string): Promise<TenantAiConfigVO> {
@@ -120,5 +146,13 @@ export async function saveTenantAiConfig(
   payload: TenantAiConfigSaveData,
 ): Promise<TenantAiConfigVO> {
   const { data } = await http.put<TenantAiConfigVO>(`/tenant/tenant/${tenantId}/ai-config`, payload)
+  return data
+}
+
+export async function testTenantAiConfig(
+  tenantId: string,
+  payload: TenantAiConfigSaveData,
+): Promise<TenantAiConfigTestVO> {
+  const { data } = await http.post<TenantAiConfigTestVO>(`/tenant/tenant/${tenantId}/ai-config/test`, payload)
   return data
 }

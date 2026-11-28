@@ -9,6 +9,7 @@ import { Global, Module, OnModuleInit } from '@nestjs/common'
 import { TypeOrmModule } from '@nestjs/typeorm'
 
 import { PermissionRegistry } from '../system/permissions'
+import { ImageGenService } from './ai/image-gen.service'
 import { LlmService } from './ai/llm.service'
 import { DocumentParserService } from './doc/document-parser.service'
 import { GotenbergClient } from './doc/gotenberg.client'
@@ -55,6 +56,7 @@ import { TenantVectorService } from './vector/tenant-vector.service'
     { provide: RERANK_PROVIDER, useExisting: OpenAiCompatibleRerankProvider },
     TenantVectorService,
     LlmService,
+    ImageGenService,
     DocumentParserService,
     GotenbergClient,
     WordRenderService,
@@ -68,6 +70,7 @@ import { TenantVectorService } from './vector/tenant-vector.service'
     RERANK_PROVIDER,
     TenantVectorService,
     LlmService,
+    ImageGenService,
     DocumentParserService,
     GotenbergClient,
     WordRenderService,

@@ -19,7 +19,7 @@ import {
   TenantUpdateDto,
   UpgradeEnterpriseDto,
 } from './dto/tenant.dto'
-import type { TenantAiConfigVo, TenantSimpleVo, TenantVo } from './dto/tenant.dto'
+import type { TenantAiConfigTestVo, TenantAiConfigVo, TenantSimpleVo, TenantVo } from './dto/tenant.dto'
 import { TenantService } from './tenant.service'
 
 @ApiTags('租户管理')
@@ -96,5 +96,16 @@ export class TenantController {
     @Body() dto: TenantAiConfigDto,
   ): Promise<TenantAiConfigVo> {
     return this.tenantService.saveAiConfig(id, dto)
+  }
+
+  @ApiOperation({ summary: '测试指定租户 AI 网关连通性（平台管理）' })
+  @PlatformOnly()
+  @RequirePermissions(TENANT_PERMISSION_CODES.TENANT_UPDATE)
+  @Post(':id/ai-config/test')
+  async testAiConfig(
+    @Param('id') id: string,
+    @Body() dto: TenantAiConfigDto,
+  ): Promise<TenantAiConfigTestVo> {
+    return this.tenantService.testAiConfig(id, dto)
   }
 }

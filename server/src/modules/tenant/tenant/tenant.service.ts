@@ -12,6 +12,7 @@ import type { EntityManager, FindOptionsWhere, Repository } from 'typeorm'
 
 import type {
   TenantAiConfigDto,
+  TenantAiConfigTestVo,
   TenantAiConfigVo,
   TenantCreateDto,
   TenantPageDto,
@@ -305,51 +306,43 @@ export class TenantService implements ITenantResolver {
     return tenant
   }
 
-  /** 获取指定租户的平台级 AI 网关 / New-API 配置（API Key 仅返回脱敏摘要） */
+  /** 获取指定租户的平台级 AI 网关 / New-API 多模态配置（API Key 仅返回脱敏摘要） */
   async getAiConfig(tenantId: string): Promise<TenantAiConfigVo> {
     await this.getExistsTenant(tenantId)
-    const raw = await this.tenantConfigService
-      ?.getDecryptedValue<{
-      baseUrl?: string
-      apiKey?: string
-      model?: string
-      reasoningModel?: string
-    }>(tenantId, 'ai.llm.gateway')
-      .catch(() => null)
-    const apiKey = raw?.apiKey?.trim() ?? ''
-    return {
-      tenantId,
-      baseUrl: raw?.baseUrl ?? '',
-      model: raw?.model ?? '',
-      reasoningModel: raw?.reasoningModel ?? '',
-      hasApiKey: apiKey.length > 0,
-      maskedApiKey: apiKey ? this.maskApiKey(apiKey) : '',
-    }
+    const raw = await this.readGatewayConfig(tenantId)
+    return this.toAiConfigVo(tenantId, raw)
   }
 
-  /** 平台管理员配置指定租户的 AI 网关 / New-API 密钥（AES-256-GCM 加密落库） */
+  /** 平台管理员配置指定租户的 AI 网关 / New-API 多模态密钥（AES-256-GCM 加密落库） */
   async saveAiConfig(tenantId: string, dto: TenantAiConfigDto): Promise<TenantAiConfigVo> {
     await this.getExistsTenant(tenantId)
     if (!this.tenantConfigService)
       throw businessError('租户配置服务不可用')
 
-    const existing = await this.tenantConfigService
-      .getDecryptedValue<{
-      baseUrl?: string
-      apiKey?: string
-      model?: string
-      reasoningModel?: string
-    }>(tenantId, 'ai.llm.gateway')
-      .catch(() => null)
+    const existing = await this.readGatewayConfig(tenantId)
 
     const nextApiKey = dto.clearApiKey
       ? ''
       : (dto.apiKey?.trim() ? dto.apiKey.trim() : (existing?.apiKey ?? ''))
+    const nextImageApiKey = dto.clearImageApiKey
+      ? ''
+      : (dto.imageApiKey?.trim() ? dto.imageApiKey.trim() : (existing?.imageApiKey ?? ''))
+    const nextEmbeddingApiKey = dto.clearEmbeddingApiKey
+      ? ''
+      : (dto.embeddingApiKey?.trim() ? dto.embeddingApiKey.trim() : (existing?.embeddingApiKey ?? ''))
+
     const nextValue = {
-      baseUrl: dto.baseUrl?.trim() ?? existing?.baseUrl ?? '',
+      baseUrl: dto.baseUrl !== undefined ? dto.baseUrl.trim() : (existing?.baseUrl ?? ''),
       apiKey: nextApiKey,
-      model: dto.model?.trim() ?? existing?.model ?? '',
-      reasoningModel: dto.reasoningModel?.trim() ?? existing?.reasoningModel ?? '',
+      model: dto.model !== undefined ? dto.model.trim() : (existing?.model ?? ''),
+      reasoningModel: dto.reasoningModel !== undefined ? dto.reasoningModel.trim() : (existing?.reasoningModel ?? ''),
+      imageModel: dto.imageModel !== undefined ? dto.imageModel.trim() : (existing?.imageModel ?? ''),
+      imageSize: dto.imageSize !== undefined ? dto.imageSize.trim() : (existing?.imageSize ?? ''),
+      imageBaseUrl: dto.imageBaseUrl !== undefined ? dto.imageBaseUrl.trim() : (existing?.imageBaseUrl ?? ''),
+      imageApiKey: nextImageApiKey,
+      embeddingModel: dto.embeddingModel !== undefined ? dto.embeddingModel.trim() : (existing?.embeddingModel ?? ''),
+      embeddingBaseUrl: dto.embeddingBaseUrl !== undefined ? dto.embeddingBaseUrl.trim() : (existing?.embeddingBaseUrl ?? ''),
+      embeddingApiKey: nextEmbeddingApiKey,
     }
 
     await this.tenantConfigService.upsert(
@@ -357,18 +350,146 @@ export class TenantService implements ITenantResolver {
         configKey: 'ai.llm.gateway',
         configValue: nextValue,
         isSecret: true,
-        remark: '平台管理员配置的 AI 网关（New-API / OpenAI 兼容）',
+        remark: '平台管理员配置的多模态 AI 网关（New-API / OpenAI 兼容）',
       },
       tenantId,
     )
 
+    return this.toAiConfigVo(tenantId, nextValue)
+  }
+
+  /** 测试指定租户 AI 网关连通性（支持传入未保存草稿直接探测） */
+  async testAiConfig(tenantId: string, dto?: TenantAiConfigDto): Promise<TenantAiConfigTestVo> {
+    await this.getExistsTenant(tenantId)
+    const existing = await this.readGatewayConfig(tenantId)
+    const pickNonEmpty = (...vals: (string | undefined)[]): string => {
+      for (const v of vals) {
+        const t = v?.trim()
+        if (t && t.length > 0)
+          return t
+      }
+      return ''
+    }
+    const baseUrl = pickNonEmpty(dto?.baseUrl, existing?.baseUrl, process.env.OPENAI_BASE_URL, 'https://api.openai.com/v1').replace(/\/$/, '')
+    const apiKey = dto?.clearApiKey
+      ? ''
+      : pickNonEmpty(dto?.apiKey, existing?.apiKey, process.env.OPENAI_API_KEY)
+
+    const startedAt = Date.now()
+    if (!apiKey) {
+      return {
+        ok: true,
+        mode: 'mock',
+        latencyMs: Date.now() - startedAt,
+        message: '当前未配置 API Key，系统将使用本地确定性 Mock 降级模式运行',
+      }
+    }
+
+    try {
+      const controller = new AbortController()
+      const timer = setTimeout(() => controller.abort(), 8000)
+      const resp = await fetch(`${baseUrl}/models`, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${apiKey}` },
+        signal: controller.signal,
+      })
+      clearTimeout(timer)
+      const latencyMs = Date.now() - startedAt
+      if (!resp.ok) {
+        return {
+          ok: false,
+          mode: 'live',
+          latencyMs,
+          message: `网关响应异常（HTTP ${resp.status}），请检查 Base URL 或 API Key`,
+        }
+      }
+      const json = await resp.json().catch(() => ({})) as { data?: unknown[] }
+      const modelsCount = Array.isArray(json.data) ? json.data.length : undefined
+      return {
+        ok: true,
+        mode: 'live',
+        latencyMs,
+        modelsCount,
+        message: modelsCount !== undefined
+          ? `连通成功（${latencyMs}ms），检测到 ${modelsCount} 个可用模型`
+          : `连通成功（${latencyMs}ms）`,
+      }
+    }
+    catch (err) {
+      return {
+        ok: false,
+        mode: 'live',
+        latencyMs: Date.now() - startedAt,
+        message: `无法连接网关：${(err as Error).message}`,
+      }
+    }
+  }
+
+  private async readGatewayConfig(tenantId: string): Promise<{
+    baseUrl?: string
+    apiKey?: string
+    model?: string
+    reasoningModel?: string
+    imageModel?: string
+    imageSize?: string
+    imageBaseUrl?: string
+    imageApiKey?: string
+    embeddingModel?: string
+    embeddingBaseUrl?: string
+    embeddingApiKey?: string
+  } | null> {
+    return (await this.tenantConfigService
+      ?.getDecryptedValue<{
+      baseUrl?: string
+      apiKey?: string
+      model?: string
+      reasoningModel?: string
+      imageModel?: string
+      imageSize?: string
+      imageBaseUrl?: string
+      imageApiKey?: string
+      embeddingModel?: string
+      embeddingBaseUrl?: string
+      embeddingApiKey?: string
+    }>(tenantId, 'ai.llm.gateway')
+      .catch(() => null)) ?? null
+  }
+
+  private toAiConfigVo(
+    tenantId: string,
+    raw: {
+      baseUrl?: string
+      apiKey?: string
+      model?: string
+      reasoningModel?: string
+      imageModel?: string
+      imageSize?: string
+      imageBaseUrl?: string
+      imageApiKey?: string
+      embeddingModel?: string
+      embeddingBaseUrl?: string
+      embeddingApiKey?: string
+    } | null,
+  ): TenantAiConfigVo {
+    const apiKey = raw?.apiKey?.trim() ?? ''
+    const imageApiKey = raw?.imageApiKey?.trim() ?? ''
+    const embeddingApiKey = raw?.embeddingApiKey?.trim() ?? ''
     return {
       tenantId,
-      baseUrl: nextValue.baseUrl,
-      model: nextValue.model,
-      reasoningModel: nextValue.reasoningModel,
-      hasApiKey: nextApiKey.length > 0,
-      maskedApiKey: nextApiKey ? this.maskApiKey(nextApiKey) : '',
+      baseUrl: raw?.baseUrl ?? '',
+      model: raw?.model ?? '',
+      reasoningModel: raw?.reasoningModel ?? '',
+      hasApiKey: apiKey.length > 0,
+      maskedApiKey: apiKey ? this.maskApiKey(apiKey) : '',
+      imageModel: raw?.imageModel ?? '',
+      imageSize: raw?.imageSize ?? '',
+      imageBaseUrl: raw?.imageBaseUrl ?? '',
+      hasImageApiKey: imageApiKey.length > 0,
+      maskedImageApiKey: imageApiKey ? this.maskApiKey(imageApiKey) : '',
+      embeddingModel: raw?.embeddingModel ?? '',
+      embeddingBaseUrl: raw?.embeddingBaseUrl ?? '',
+      hasEmbeddingApiKey: embeddingApiKey.length > 0,
+      maskedEmbeddingApiKey: embeddingApiKey ? this.maskApiKey(embeddingApiKey) : '',
     }
   }
 

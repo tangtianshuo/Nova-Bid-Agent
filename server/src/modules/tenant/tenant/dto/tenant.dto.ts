@@ -182,19 +182,19 @@ export class UpgradeEnterpriseDto {
 }
 
 export class TenantAiConfigDto {
-  @ApiPropertyOptional({ description: 'OpenAI 兼容 / New-API 网关地址（如 https://api.example.com/v1）' })
+  @ApiPropertyOptional({ description: 'OpenAI 兼容 / New-API 主网关地址（如 https://api.example.com/v1）' })
   @IsOptional()
   @IsString()
   @MaxLength(300)
   baseUrl?: string
 
-  @ApiPropertyOptional({ description: 'AI API Key（留空表示保留原密文；传 clearApiKey=true 清除）' })
+  @ApiPropertyOptional({ description: '主网关 API Key（留空表示保留原密文；传 clearApiKey=true 清除）' })
   @IsOptional()
   @IsString()
   @MaxLength(500)
   apiKey?: string
 
-  @ApiPropertyOptional({ description: '是否清除已保存的 API Key' })
+  @ApiPropertyOptional({ description: '是否清除已保存的主网关 API Key' })
   @IsOptional()
   @IsBoolean()
   clearApiKey?: boolean
@@ -210,6 +210,58 @@ export class TenantAiConfigDto {
   @IsString()
   @MaxLength(120)
   reasoningModel?: string
+
+  @ApiPropertyOptional({ description: '文生图模型名（可选，如 gpt-image-1 / flux-pro / wanx-v1）' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  imageModel?: string
+
+  @ApiPropertyOptional({ description: '文生图默认尺寸（如 1024x1024 / 1280x720）' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(32)
+  imageSize?: string
+
+  @ApiPropertyOptional({ description: '独立生图网关地址（留空默认复用主网关 baseUrl）' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  imageBaseUrl?: string
+
+  @ApiPropertyOptional({ description: '独立生图 API Key（留空保留原值或复用主网关 Key）' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  imageApiKey?: string
+
+  @ApiPropertyOptional({ description: '是否清除独立生图 API Key' })
+  @IsOptional()
+  @IsBoolean()
+  clearImageApiKey?: boolean
+
+  @ApiPropertyOptional({ description: '知识库向量模型名（可选，如 text-embedding-3-small / bge-m3）' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  embeddingModel?: string
+
+  @ApiPropertyOptional({ description: '独立向量网关地址（留空默认复用主网关 baseUrl）' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  embeddingBaseUrl?: string
+
+  @ApiPropertyOptional({ description: '独立向量 API Key（留空保留原值或复用主网关 Key）' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  embeddingApiKey?: string
+
+  @ApiPropertyOptional({ description: '是否清除独立向量 API Key' })
+  @IsOptional()
+  @IsBoolean()
+  clearEmbeddingApiKey?: boolean
 }
 
 export interface TenantAiConfigVo {
@@ -219,4 +271,21 @@ export interface TenantAiConfigVo {
   reasoningModel: string
   hasApiKey: boolean
   maskedApiKey: string
+  imageModel: string
+  imageSize: string
+  imageBaseUrl: string
+  hasImageApiKey: boolean
+  maskedImageApiKey: string
+  embeddingModel: string
+  embeddingBaseUrl: string
+  hasEmbeddingApiKey: boolean
+  maskedEmbeddingApiKey: string
+}
+
+export interface TenantAiConfigTestVo {
+  ok: boolean
+  mode: 'live' | 'mock'
+  latencyMs: number
+  message: string
+  modelsCount?: number
 }

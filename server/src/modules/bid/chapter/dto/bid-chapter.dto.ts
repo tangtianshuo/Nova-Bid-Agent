@@ -235,3 +235,25 @@ export class BidVersionRestoreParamDto {
   @IsUUID('all')
   versionId: string
 }
+
+export class BidChapterGenerateImageDto {
+  @ApiProperty({ description: '工程配图场景', enum: ['process', 'safety', 'layout', 'structure'] })
+  @IsIn(['process', 'safety', 'layout', 'structure'])
+  scene: 'process' | 'safety' | 'layout' | 'structure'
+
+  @ApiPropertyOptional({ description: '补充绘图描述（可选）' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  customPrompt?: string
+}
+
+export interface BidChapterGeneratedImageVo {
+  imageId: string | null
+  fileId: string
+  url: string
+  caption: string
+  revisedPrompt: string
+  model: string
+  isMock: boolean
+}

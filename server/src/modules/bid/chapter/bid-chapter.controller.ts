@@ -16,11 +16,13 @@ import { BidChapterService } from './bid-chapter.service'
 import {
   BidChapterBatchSaveDto,
   BidChapterGenerateDto,
+  BidChapterGenerateImageDto,
   BidChapterSaveContentDto,
   BidInlineEditDto,
   BidOutlineGenerateDto,
   BidProposalGenerateAllDto,
   type BidChapterDetailVo,
+  type BidChapterGeneratedImageVo,
   type BidChapterTreeResultVo,
   type BidChapterVersionVo,
 } from './dto/bid-chapter.dto'
@@ -110,6 +112,17 @@ export class BidChapterController {
     @Body() dto: BidInlineEditDto,
   ): Promise<{ resultText: string, wordCount: number }> {
     return this.chapterService.inlineEdit(id, dto)
+  }
+
+  @ApiOperation({ summary: 'AI 生成当前章节工程配图并沉淀至企业图库' })
+  @OperateLog('标书正文', 'AI 生成章节配图')
+  @RequirePermissions(BID_PERMISSION_CODES.CHAPTER_GENERATE)
+  @Post('chapter/:id/generate-image')
+  async generateImage(
+    @Param('id') id: string,
+    @Body() dto: BidChapterGenerateImageDto,
+  ): Promise<BidChapterGeneratedImageVo> {
+    return this.chapterService.generateChapterImage(id, dto)
   }
 
   @ApiOperation({ summary: '查询章节历史版本与 RAG 溯源记录' })

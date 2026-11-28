@@ -122,6 +122,7 @@
     </el-card>
 
     <RightAssistPanel
+      :active-chapter-id="activeChapterId"
       :scoring-criteria="proposal.project.scoringCriteria"
       :scoring-point-refs="activeChapter?.scoringPointRefs ?? []"
       :citations="activeChapter?.latestRagCitations ?? []"

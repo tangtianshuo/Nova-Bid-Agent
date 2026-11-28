@@ -5,11 +5,13 @@
  * 描述: 通用 OpenAI 兼容 Embedding 与 Rerank 提供者抽象（公有云托管 API 优先，支持 DI 替换用于单测或私有化）
  */
 
-import { Injectable, Logger } from '@nestjs/common'
+import { Injectable, Logger, Optional } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { createHash } from 'node:crypto'
 
+import { requestContext } from '../../../common/context/request-context'
 import { businessError } from '../../../common/exceptions/business-error'
+import { TenantConfigService } from '../../tenant/config/tenant-config.service'
 import { InfraErrorCode } from '../error-codes'
 
 export const EMBEDDING_PROVIDER = Symbol('EMBEDDING_PROVIDER')
@@ -44,7 +46,11 @@ export class OpenAiCompatibleEmbeddingProvider implements IEmbeddingProvider {
   private readonly dimensions: number
   private readonly mockEnabled: boolean
 
-  constructor(private readonly configService: ConfigService) {
+  constructor(
+    private readonly configService: ConfigService,
+    @Optional()
+    private readonly tenantConfigService?: TenantConfigService,
+  ) {
     this.apiKey = this.configService.get<string>('ai.apiKey') ?? ''
     this.baseUrl = (this.configService.get<string>('ai.baseUrl') ?? 'https://api.openai.com/v1').replace(/\/$/, '')
     this.model = this.configService.get<string>('ai.embeddingModel') ?? 'text-embedding-3-small'
@@ -59,7 +65,9 @@ export class OpenAiCompatibleEmbeddingProvider implements IEmbeddingProvider {
   async embedTexts(texts: string[]): Promise<number[][]> {
     if (texts.length === 0)
       return []
-    if (!this.apiKey) {
+
+    const endpoint = await this.resolveEndpoint()
+    if (!endpoint.apiKey) {
       if (this.mockEnabled) {
         return texts.map(text => this.buildDeterministicMockVector(text))
       }
@@ -68,14 +76,14 @@ export class OpenAiCompatibleEmbeddingProvider implements IEmbeddingProvider {
       })
     }
 
-    const resp = await fetch(`${this.baseUrl}/embeddings`, {
+    const resp = await fetch(`${endpoint.baseUrl}/embeddings`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${this.apiKey}`,
+        Authorization: `Bearer ${endpoint.apiKey}`,
       },
       body: JSON.stringify({
-        model: this.model,
+        model: endpoint.model,
         input: texts,
         dimensions: this.dimensions,
       }),
@@ -97,6 +105,40 @@ export class OpenAiCompatibleEmbeddingProvider implements IEmbeddingProvider {
       })
     }
     return rows.map(row => row.embedding)
+  }
+
+  private async resolveEndpoint(): Promise<{ baseUrl: string, apiKey: string, model: string }> {
+    let baseUrl = this.baseUrl
+    let apiKey = this.apiKey
+    let model = this.model
+
+    if (this.tenantConfigService) {
+      const tenantId = requestContext.getTenantIdOrPlatform()
+      const gateway = await this.tenantConfigService.getDecryptedValue<{
+        baseUrl?: string
+        apiKey?: string
+        embeddingBaseUrl?: string
+        embeddingApiKey?: string
+        embeddingModel?: string
+      }>(tenantId, 'ai.llm.gateway').catch(() => null)
+      if (gateway) {
+        const embBase = gateway.embeddingBaseUrl?.trim()
+        const mainBase = gateway.baseUrl?.trim()
+        const resolvedBase = embBase && embBase.length > 0 ? embBase : mainBase
+        const embKey = gateway.embeddingApiKey?.trim()
+        const mainKey = gateway.apiKey?.trim()
+        const resolvedKey = embKey && embKey.length > 0 ? embKey : mainKey
+        const resolvedModel = gateway.embeddingModel?.trim()
+        if (resolvedBase)
+          baseUrl = resolvedBase.replace(/\/$/, '')
+        if (resolvedKey)
+          apiKey = resolvedKey
+        if (resolvedModel)
+          model = resolvedModel
+      }
+    }
+
+    return { baseUrl, apiKey, model }
   }
 
   private buildDeterministicMockVector(text: string): number[] {

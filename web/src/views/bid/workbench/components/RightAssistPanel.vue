@@ -104,20 +104,73 @@
           </div>
         </div>
       </el-tab-pane>
+
+      <el-tab-pane label="AI 配图" name="ai-image">
+        <div class="ai-img-form">
+          <div class="sub-label">
+            工程配图场景（自动遵循暗标无水印规范）
+          </div>
+          <el-select v-model="aiScene" size="small" style="width: 100%">
+            <el-option label="施工工艺示意图" value="process" />
+            <el-option label="安全文明施工示意图" value="safety" />
+            <el-option label="施工现场平面布置图" value="layout" />
+            <el-option label="关键节点构造详图" value="structure" />
+          </el-select>
+          <el-input
+            v-model="aiPrompt"
+            type="textarea"
+            :rows="3"
+            size="small"
+            placeholder="可选：补充关键构件、地形或工序要求..."
+          />
+          <el-button
+            type="primary"
+            size="small"
+            :loading="generatingAiImg"
+            :disabled="!activeChapterId"
+            style="width: 100%"
+            @click="handleGenerateAiImage"
+          >
+            AI 生成工程配图
+          </el-button>
+
+          <div v-if="lastGeneratedImg" class="ai-img-preview">
+            <img :src="lastGeneratedImg.url" :alt="lastGeneratedImg.caption" class="ai-preview-img">
+            <div class="ai-preview-caption">
+              {{ lastGeneratedImg.caption }}
+            </div>
+            <el-button
+              size="small"
+              type="success"
+              style="width: 100%"
+              @click="emit('insert-image', { url: lastGeneratedImg.url, alt: lastGeneratedImg.caption })"
+            >
+              插入当前章节光标处
+            </el-button>
+          </div>
+        </div>
+      </el-tab-pane>
     </el-tabs>
   </el-card>
 </template>
 
 <script setup lang="ts">
+import { ElMessage } from 'element-plus'
 import { computed, onMounted, ref } from 'vue'
 
-import type { BidRagCitationVO } from '@/api/bid/chapter'
+import {
+  generateBidChapterImage,
+  type BidChapterGeneratedImageVO,
+  type BidRagCitationVO,
+  type EngineeringIllustrationScene,
+} from '@/api/bid/chapter'
 import type { BidScoringCriterion } from '@/api/bid/types'
 import { presignDownload } from '@/api/infra/storage'
 import { getKbImagePage, type KbImageVO } from '@/api/kb/image'
 import { searchKb, type KbSearchHitVO } from '@/api/kb/search'
 
 const props = defineProps<{
+  activeChapterId?: string
   scoringCriteria: BidScoringCriterion[]
   scoringPointRefs: string[]
   citations: BidRagCitationVO[]
@@ -130,7 +183,11 @@ const emit = defineEmits<{
   'insert-image': [payload: { url: string, alt: string }]
 }>()
 
-const activeTab = ref<'scoring' | 'rag' | 'images'>('scoring')
+const activeTab = ref<'scoring' | 'rag' | 'images' | 'ai-image'>('scoring')
+const aiScene = ref<EngineeringIllustrationScene>('process')
+const aiPrompt = ref('')
+const generatingAiImg = ref(false)
+const lastGeneratedImg = ref<BidChapterGeneratedImageVO | null>(null)
 const kbQuery = ref('')
 const searchingKb = ref(false)
 const kbHits = ref<KbSearchHitVO[]>([])
@@ -187,6 +244,24 @@ async function handleLoadImages(): Promise<void> {
 async function handleInsertImage(img: KbImageVO): Promise<void> {
   const url = img.previewUrl || (await presignDownload(img.fileAssetId)).downloadUrl
   emit('insert-image', { url, alt: img.title })
+}
+
+async function handleGenerateAiImage(): Promise<void> {
+  if (!props.activeChapterId)
+    return
+  generatingAiImg.value = true
+  try {
+    const res = await generateBidChapterImage(props.activeChapterId, {
+      scene: aiScene.value,
+      customPrompt: aiPrompt.value.trim() || undefined,
+    })
+    lastGeneratedImg.value = res
+    ElMessage.success('工程配图已生成并同步沉淀至企业图库')
+    void handleLoadImages()
+  }
+  finally {
+    generatingAiImg.value = false
+  }
 }
 </script>
 
@@ -280,5 +355,32 @@ async function handleInsertImage(img: KbImageVO): Promise<void> {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.ai-img-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ai-img-preview {
+  margin-top: 6px;
+  padding: 8px;
+  border: 1px solid var(--n1-border);
+  border-radius: var(--n1-radius);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ai-preview-img {
+  width: 100%;
+  border-radius: 4px;
+  border: 1px solid var(--n1-border);
+}
+
+.ai-preview-caption {
+  font-size: 12px;
+  color: var(--n1-text-2);
 }
 </style>

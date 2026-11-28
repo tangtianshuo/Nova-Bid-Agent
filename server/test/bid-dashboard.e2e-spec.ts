@@ -191,6 +191,8 @@ describe('M9 经营效能看板与平台租户 AI 网关配置 (e2e)', () => {
         apiKey: 'sk-newapi-1234567890abcd',
         model: 'deepseek-chat',
         reasoningModel: 'deepseek-reasoner',
+        imageModel: 'gpt-image-1',
+        embeddingModel: 'text-embedding-3-small',
       })
       .expect(200)
 
@@ -198,14 +200,27 @@ describe('M9 经营效能看板与平台租户 AI 网关配置 (e2e)', () => {
       baseUrl: string
       model: string
       reasoningModel: string
+      imageModel: string
+      embeddingModel: string
       hasApiKey: boolean
       maskedApiKey: string
     }>).data!
     expect(saved.baseUrl).toBe('https://newapi.example.com/v1')
     expect(saved.model).toBe('deepseek-chat')
     expect(saved.reasoningModel).toBe('deepseek-reasoner')
+    expect(saved.imageModel).toBe('gpt-image-1')
+    expect(saved.embeddingModel).toBe('text-embedding-3-small')
     expect(saved.hasApiKey).toBe(true)
     expect(saved.maskedApiKey).toBe('sk-n****abcd')
+
+    const testRes = await request(server)
+      .post(`/api/tenant/tenant/${PLATFORM_TENANT_ID}/ai-config/test`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ clearApiKey: true })
+      .expect(200)
+    const tested = (testRes.body as ApiResponse<{ ok: boolean, mode: string }>).data!
+    expect(tested.ok).toBe(true)
+    expect(tested.mode).toBe('mock')
 
     const getRes = await request(server)
       .get(`/api/tenant/tenant/${PLATFORM_TENANT_ID}/ai-config`)
