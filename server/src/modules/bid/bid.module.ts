@@ -10,6 +10,8 @@ import { TypeOrmModule } from '@nestjs/typeorm'
 import { FileAssetEntity } from '../infra/entities/file-asset.entity'
 import { KbDocumentEntity } from '../kb/entities/kb-document.entity'
 import { KbProductEntity } from '../kb/entities/kb-product.entity'
+import { DeptEntity } from '../system/entities/dept.entity'
+import { UserEntity } from '../system/entities/user.entity'
 import { PermissionRegistry } from '../system/permissions'
 import { BidInlineEditAgent } from './agent/orchestrator/bid-inline-edit.agent'
 import { BidOutlineAgent } from './agent/orchestrator/bid-outline.agent'
@@ -24,6 +26,8 @@ import { BidAppendixController } from './appendix/bid-appendix.controller'
 import { BidAppendixService } from './appendix/bid-appendix.service'
 import { BidChapterController } from './chapter/bid-chapter.controller'
 import { BidChapterService } from './chapter/bid-chapter.service'
+import { BidDashboardController } from './dashboard/bid-dashboard.controller'
+import { BidDashboardService } from './dashboard/bid-dashboard.service'
 import { BidAppendixTableEntity } from './entities/bid-appendix-table.entity'
 import { BidChapterVersionEntity } from './entities/bid-chapter-version.entity'
 import { BidChapterEntity } from './entities/bid-chapter.entity'
@@ -55,6 +59,8 @@ import { BidTaskHandler } from './worker/bid-task.handler'
       FileAssetEntity,
       KbDocumentEntity,
       KbProductEntity,
+      DeptEntity,
+      UserEntity,
     ]),
   ],
   controllers: [
@@ -64,6 +70,7 @@ import { BidTaskHandler } from './worker/bid-task.handler'
     BidChapterController,
     BidAppendixController,
     BidExportApprovalController,
+    BidDashboardController,
   ],
   providers: [
     BidProjectService,
@@ -81,6 +88,7 @@ import { BidTaskHandler } from './worker/bid-task.handler'
     BidChapterService,
     BidAppendixService,
     BidExportApprovalService,
+    BidDashboardService,
     BidTaskHandler,
   ],
 })

@@ -50,6 +50,9 @@
           <el-button v-hasPermi="'tenant:tenant:update'" link type="primary" @click="openEdit(row)">
             编辑
           </el-button>
+          <el-button v-hasPermi="'tenant:tenant:update'" link type="success" @click="openAiConfig(row)">
+            AI 配置
+          </el-button>
           <el-button v-hasPermi="'tenant:credit:adjust'" link type="warning" @click="openAdjust(row)">
             调积分
           </el-button>
@@ -138,6 +141,51 @@
         </el-button>
       </template>
     </el-dialog>
+
+    <el-dialog v-model="aiVisible" title="配置租户 AI 网关（New-API / OpenAI 兼容）" width="540px">
+      <el-alert
+        type="info"
+        :closable="false"
+        show-icon
+        style="margin-bottom: 14px"
+        title="由平台管理员统一为租户分配 New-API / OpenAI 兼容网关密钥；未配置时自动回落到平台默认环境变量。"
+      />
+      <el-form :model="aiForm" label-width="110px">
+        <el-form-item label="目标租户">
+          <strong>{{ aiTargetName }}</strong>
+        </el-form-item>
+        <el-form-item label="网关地址">
+          <el-input v-model="aiForm.baseUrl" placeholder="例如 https://newapi.example.com/v1" clearable />
+        </el-form-item>
+        <el-form-item label="API Key">
+          <el-input
+            v-model="aiForm.apiKey"
+            type="password"
+            show-password
+            :placeholder="aiForm.hasApiKey ? `已配置（${aiForm.maskedApiKey}），留空保留原密钥` : '请输入 sk-...'"
+          />
+        </el-form-item>
+        <el-form-item v-if="aiForm.hasApiKey" label="清除密钥">
+          <el-checkbox v-model="aiForm.clearApiKey">
+            清空当前已保存的 API Key（恢复使用平台默认配置）
+          </el-checkbox>
+        </el-form-item>
+        <el-form-item label="默认模型">
+          <el-input v-model="aiForm.model" placeholder="例如 deepseek-chat / gpt-4o-mini" clearable />
+        </el-form-item>
+        <el-form-item label="推理模型">
+          <el-input v-model="aiForm.reasoningModel" placeholder="可选，用于复杂大纲/附表规划，如 deepseek-reasoner" clearable />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="aiVisible = false">
+          取消
+        </el-button>
+        <el-button type="primary" :loading="aiSaving" @click="handleAiSave">
+          保存配置
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -146,7 +194,14 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { onMounted, reactive, ref } from 'vue'
 
 import { adjustCredits } from '@/api/tenant/credit'
-import { createTenant, deleteTenant, getTenantPage, updateTenant } from '@/api/tenant/tenant'
+import {
+  createTenant,
+  deleteTenant,
+  getTenantAiConfig,
+  getTenantPage,
+  saveTenantAiConfig,
+  updateTenant,
+} from '@/api/tenant/tenant'
 import type { TenantType, TenantVO } from '@/api/tenant/tenant'
 import N1Table from '@/components/N1Table/index.vue'
 import type { N1TableColumn } from '@/components/N1Table/types'
@@ -163,7 +218,7 @@ const columns: N1TableColumn[] = [
   { field: 'creditBalance', title: '可用积分', width: 100, align: 'right' },
   { field: 'status', title: '状态', width: 80, slot: 'status' },
   { field: 'createTime', title: '创建时间', minWidth: 170, formatter: dateTimeFormatter },
-  { field: 'action', title: '操作', width: 190, fixed: 'right', slot: 'action' },
+  { field: 'action', title: '操作', width: 245, fixed: 'right', slot: 'action' },
 ]
 
 const loading = ref(false)
@@ -196,6 +251,20 @@ const adjustVisible = ref(false)
 const adjustSaving = ref(false)
 const adjustTargetName = ref('')
 const adjustForm = reactive({ tenantId: '', amount: 100, remark: '' })
+
+const aiVisible = ref(false)
+const aiSaving = ref(false)
+const aiTargetId = ref('')
+const aiTargetName = ref('')
+const aiForm = reactive({
+  baseUrl: '',
+  apiKey: '',
+  clearApiKey: false,
+  model: '',
+  reasoningModel: '',
+  hasApiKey: false,
+  maskedApiKey: '',
+})
 
 onMounted(loadTable)
 
@@ -337,6 +406,38 @@ async function handleAdjustSave(): Promise<void> {
   }
   finally {
     adjustSaving.value = false
+  }
+}
+
+async function openAiConfig(row: TenantVO): Promise<void> {
+  aiTargetId.value = row.id
+  aiTargetName.value = row.name
+  aiForm.apiKey = ''
+  aiForm.clearApiKey = false
+  const cfg = await getTenantAiConfig(row.id)
+  aiForm.baseUrl = cfg.baseUrl
+  aiForm.model = cfg.model
+  aiForm.reasoningModel = cfg.reasoningModel
+  aiForm.hasApiKey = cfg.hasApiKey
+  aiForm.maskedApiKey = cfg.maskedApiKey
+  aiVisible.value = true
+}
+
+async function handleAiSave(): Promise<void> {
+  aiSaving.value = true
+  try {
+    await saveTenantAiConfig(aiTargetId.value, {
+      baseUrl: aiForm.baseUrl.trim(),
+      apiKey: aiForm.apiKey.trim() || undefined,
+      clearApiKey: aiForm.clearApiKey,
+      model: aiForm.model.trim(),
+      reasoningModel: aiForm.reasoningModel.trim(),
+    })
+    ElMessage.success('租户 AI 网关配置已保存（密钥已加密存储）')
+    aiVisible.value = false
+  }
+  finally {
+    aiSaving.value = false
   }
 }
 </script>

@@ -92,3 +92,33 @@ export async function upgradeEnterprise(name?: string): Promise<TenantVO> {
   const { data } = await http.post<TenantVO>('/tenant/tenant/upgrade-enterprise', { name })
   return data
 }
+
+export interface TenantAiConfigVO {
+  tenantId: string
+  baseUrl: string
+  model: string
+  reasoningModel: string
+  hasApiKey: boolean
+  maskedApiKey: string
+}
+
+export interface TenantAiConfigSaveData {
+  baseUrl?: string
+  apiKey?: string
+  clearApiKey?: boolean
+  model?: string
+  reasoningModel?: string
+}
+
+export async function getTenantAiConfig(tenantId: string): Promise<TenantAiConfigVO> {
+  const { data } = await http.get<TenantAiConfigVO>(`/tenant/tenant/${tenantId}/ai-config`)
+  return data
+}
+
+export async function saveTenantAiConfig(
+  tenantId: string,
+  payload: TenantAiConfigSaveData,
+): Promise<TenantAiConfigVO> {
+  const { data } = await http.put<TenantAiConfigVO>(`/tenant/tenant/${tenantId}/ai-config`, payload)
+  return data
+}

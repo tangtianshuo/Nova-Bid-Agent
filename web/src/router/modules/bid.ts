@@ -14,6 +14,12 @@ export const bidRoutes: RouteRecordRaw[] = [
     meta: { title: 'AI 编标业务', icon: 'bid' },
     children: [
       {
+        path: 'dashboard',
+        name: 'BidDashboard',
+        component: () => import('@/views/bid/dashboard/index.vue'),
+        meta: { title: '项目看板', icon: 'dashboard', permission: 'bid:dashboard:view', keepAlive: true },
+      },
+      {
         path: 'project',
         name: 'BidProjectList',
         component: () => import('@/views/bid/project/index.vue'),

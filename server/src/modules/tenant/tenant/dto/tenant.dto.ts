@@ -180,3 +180,43 @@ export class UpgradeEnterpriseDto {
   @MaxLength(100)
   name?: string
 }
+
+export class TenantAiConfigDto {
+  @ApiPropertyOptional({ description: 'OpenAI 兼容 / New-API 网关地址（如 https://api.example.com/v1）' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  baseUrl?: string
+
+  @ApiPropertyOptional({ description: 'AI API Key（留空表示保留原密文；传 clearApiKey=true 清除）' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  apiKey?: string
+
+  @ApiPropertyOptional({ description: '是否清除已保存的 API Key' })
+  @IsOptional()
+  @IsBoolean()
+  clearApiKey?: boolean
+
+  @ApiPropertyOptional({ description: '默认对话与生成模型名（如 deepseek-chat / gpt-4o-mini）' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  model?: string
+
+  @ApiPropertyOptional({ description: '复杂规划/推理模型名（可选，如 deepseek-reasoner）' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  reasoningModel?: string
+}
+
+export interface TenantAiConfigVo {
+  tenantId: string
+  baseUrl: string
+  model: string
+  reasoningModel: string
+  hasApiKey: boolean
+  maskedApiKey: string
+}

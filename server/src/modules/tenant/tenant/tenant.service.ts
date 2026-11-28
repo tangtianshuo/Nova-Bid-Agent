@@ -11,6 +11,8 @@ import { In, Like } from 'typeorm'
 import type { EntityManager, FindOptionsWhere, Repository } from 'typeorm'
 
 import type {
+  TenantAiConfigDto,
+  TenantAiConfigVo,
   TenantCreateDto,
   TenantPageDto,
   TenantSimpleVo,
@@ -35,6 +37,7 @@ import { UserEntity } from '../../system/entities/user.entity'
 import { SystemErrorCode } from '../../system/error-codes'
 import { PermissionRegistry } from '../../system/permissions'
 import { BCRYPT_COST } from '../../system/system.constants'
+import { TenantConfigService } from '../config/tenant-config.service'
 import { CreditAccountEntity } from '../entities/credit-account.entity'
 import { PlanEntity } from '../entities/plan.entity'
 import { SubscriptionEntity } from '../entities/subscription.entity'
@@ -58,6 +61,8 @@ export class TenantService implements ITenantResolver {
     private readonly subscriptionService: SubscriptionService,
     @Optional()
     private readonly authCache?: AuthCacheService,
+    @Optional()
+    private readonly tenantConfigService?: TenantConfigService,
   ) {}
 
   /** 实现 ITenantResolver 端口：供 JwtAuthGuard 与 AuthService 按 id 查询租户基础态（支持热缓存 + 变更失效） */
@@ -298,6 +303,79 @@ export class TenantService implements ITenantResolver {
         code: TenantErrorCode.TENANT_NOT_EXISTS,
       })
     return tenant
+  }
+
+  /** 获取指定租户的平台级 AI 网关 / New-API 配置（API Key 仅返回脱敏摘要） */
+  async getAiConfig(tenantId: string): Promise<TenantAiConfigVo> {
+    await this.getExistsTenant(tenantId)
+    const raw = await this.tenantConfigService
+      ?.getDecryptedValue<{
+      baseUrl?: string
+      apiKey?: string
+      model?: string
+      reasoningModel?: string
+    }>(tenantId, 'ai.llm.gateway')
+      .catch(() => null)
+    const apiKey = raw?.apiKey?.trim() ?? ''
+    return {
+      tenantId,
+      baseUrl: raw?.baseUrl ?? '',
+      model: raw?.model ?? '',
+      reasoningModel: raw?.reasoningModel ?? '',
+      hasApiKey: apiKey.length > 0,
+      maskedApiKey: apiKey ? this.maskApiKey(apiKey) : '',
+    }
+  }
+
+  /** 平台管理员配置指定租户的 AI 网关 / New-API 密钥（AES-256-GCM 加密落库） */
+  async saveAiConfig(tenantId: string, dto: TenantAiConfigDto): Promise<TenantAiConfigVo> {
+    await this.getExistsTenant(tenantId)
+    if (!this.tenantConfigService)
+      throw businessError('租户配置服务不可用')
+
+    const existing = await this.tenantConfigService
+      .getDecryptedValue<{
+      baseUrl?: string
+      apiKey?: string
+      model?: string
+      reasoningModel?: string
+    }>(tenantId, 'ai.llm.gateway')
+      .catch(() => null)
+
+    const nextApiKey = dto.clearApiKey
+      ? ''
+      : (dto.apiKey?.trim() ? dto.apiKey.trim() : (existing?.apiKey ?? ''))
+    const nextValue = {
+      baseUrl: dto.baseUrl?.trim() ?? existing?.baseUrl ?? '',
+      apiKey: nextApiKey,
+      model: dto.model?.trim() ?? existing?.model ?? '',
+      reasoningModel: dto.reasoningModel?.trim() ?? existing?.reasoningModel ?? '',
+    }
+
+    await this.tenantConfigService.upsert(
+      {
+        configKey: 'ai.llm.gateway',
+        configValue: nextValue,
+        isSecret: true,
+        remark: '平台管理员配置的 AI 网关（New-API / OpenAI 兼容）',
+      },
+      tenantId,
+    )
+
+    return {
+      tenantId,
+      baseUrl: nextValue.baseUrl,
+      model: nextValue.model,
+      reasoningModel: nextValue.reasoningModel,
+      hasApiKey: nextApiKey.length > 0,
+      maskedApiKey: nextApiKey ? this.maskApiKey(nextApiKey) : '',
+    }
+  }
+
+  private maskApiKey(key: string): string {
+    if (key.length <= 8)
+      return '****'
+    return `${key.slice(0, 4)}****${key.slice(-4)}`
   }
 
   private async decorateList(list: TenantEntity[]): Promise<TenantVo[]> {

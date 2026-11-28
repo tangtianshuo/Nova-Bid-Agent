@@ -12,8 +12,14 @@ import { PlatformOnly } from '../../../common/decorators/platform-only.decorator
 import type { PageResult } from '../../../common/interfaces/page-result.interface'
 import { RequirePermissions } from '../../system/permissions'
 import { TENANT_PERMISSION_CODES } from '../permissions'
-import { TenantCreateDto, TenantPageDto, TenantUpdateDto, UpgradeEnterpriseDto } from './dto/tenant.dto'
-import type { TenantSimpleVo, TenantVo } from './dto/tenant.dto'
+import {
+  TenantAiConfigDto,
+  TenantCreateDto,
+  TenantPageDto,
+  TenantUpdateDto,
+  UpgradeEnterpriseDto,
+} from './dto/tenant.dto'
+import type { TenantAiConfigVo, TenantSimpleVo, TenantVo } from './dto/tenant.dto'
 import { TenantService } from './tenant.service'
 
 @ApiTags('租户管理')
@@ -70,5 +76,25 @@ export class TenantController {
   @Post('upgrade-enterprise')
   async upgradeEnterprise(@Body() dto: UpgradeEnterpriseDto): Promise<TenantVo> {
     return this.tenantService.upgradeToEnterprise(dto)
+  }
+
+  @ApiOperation({ summary: '查询指定租户的 AI 网关配置（脱敏，平台管理）' })
+  @PlatformOnly()
+  @RequirePermissions(TENANT_PERMISSION_CODES.TENANT_QUERY)
+  @Get(':id/ai-config')
+  async getAiConfig(@Param('id') id: string): Promise<TenantAiConfigVo> {
+    return this.tenantService.getAiConfig(id)
+  }
+
+  @ApiOperation({ summary: '配置指定租户的 AI 网关 / New-API 密钥（平台管理）' })
+  @PlatformOnly()
+  @OperateLog('租户管理', '配置租户AI网关')
+  @RequirePermissions(TENANT_PERMISSION_CODES.TENANT_UPDATE)
+  @Put(':id/ai-config')
+  async saveAiConfig(
+    @Param('id') id: string,
+    @Body() dto: TenantAiConfigDto,
+  ): Promise<TenantAiConfigVo> {
+    return this.tenantService.saveAiConfig(id, dto)
   }
 }

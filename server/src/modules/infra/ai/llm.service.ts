@@ -273,17 +273,28 @@ export class LlmService {
     let model = options.model
 
     if (!apiKey && this.tenantConfigService) {
-      const byok = await this.tenantConfigService.getDecryptedValue<{
+      const gateway = await this.tenantConfigService.getDecryptedValue<{
         apiKey?: string
         baseUrl?: string
         model?: string
-      }>(tenantId, 'ai.llm.byok').catch(() => null)
-      if (byok?.apiKey) {
-        apiKey = byok.apiKey
-        if (!baseUrl && byok.baseUrl)
-          baseUrl = byok.baseUrl
-        if (!model && byok.model)
-          model = byok.model
+        reasoningModel?: string
+      }>(tenantId, 'ai.llm.gateway').catch(() => null)
+      const legacy = gateway?.apiKey
+        ? null
+        : await this.tenantConfigService.getDecryptedValue<{
+            apiKey?: string
+            baseUrl?: string
+            model?: string
+          }>(tenantId, 'ai.llm.byok').catch(() => null)
+      const cfg = gateway?.apiKey ? gateway : legacy
+      if (cfg?.apiKey) {
+        apiKey = cfg.apiKey
+        if (!baseUrl && cfg.baseUrl)
+          baseUrl = cfg.baseUrl
+        if (options.model === this.reasoningModel && gateway?.reasoningModel)
+          model = gateway.reasoningModel
+        else if ((!model || model === this.defaultModel) && cfg.model)
+          model = cfg.model
       }
     }
 
@@ -301,7 +312,7 @@ export class LlmService {
           useMock: true,
         }
       }
-      throw businessError('未配置 OPENAI_API_KEY（或租户 BYOK 密钥），无法调用大模型')
+      throw businessError('未配置 OPENAI_API_KEY（或未在租户管理页配置 New-API 网关密钥），无法调用大模型')
     }
 
     return {
