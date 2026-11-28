@@ -173,7 +173,7 @@ import { BarChart, PieChart } from 'echarts/charts'
 import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
 import * as echarts from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
-import { nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { nextTick, onActivated, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import {
@@ -247,6 +247,13 @@ function handleResize(): void {
 onMounted(async () => {
   await Promise.all([loadOverview(), loadStageChart(), loadEfficiencyChart(), loadTracking()])
   window.addEventListener('resize', handleResize)
+})
+
+onActivated(async () => {
+  await nextTick()
+  stageChart?.resize()
+  effChart?.resize()
+  await Promise.all([loadOverview(), loadStageChart(), loadEfficiencyChart(), loadTracking()])
 })
 
 onBeforeUnmount(() => {

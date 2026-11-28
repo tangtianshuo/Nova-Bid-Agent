@@ -164,7 +164,7 @@ export class BidDashboardService {
       .map(([id, agg]) => ({
         id,
         name: id === 'unassigned'
-          ? (dimension === 'dept' ? '未分配部门' : '系统成员')
+          ? (dimension === 'dept' ? '默认部门' : '系统成员')
           : (nameMap.get(id) ?? (dimension === 'dept' ? '未命名部门' : '未知成员')),
         projectCount: agg.projectIds.size,
         proposalCount: agg.proposalCount,

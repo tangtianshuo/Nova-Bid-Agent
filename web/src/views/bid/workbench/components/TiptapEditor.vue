@@ -136,11 +136,25 @@ function getJson(): Record<string, unknown> {
 }
 
 function insertHtml(html: string): void {
-  editor.value?.chain().focus().insertContent(html).run()
+  const ed = editor.value
+  if (!ed)
+    return
+  const ok = ed.isFocused
+    ? ed.chain().focus().insertContent(html).run()
+    : ed.chain().focus('end').insertContent(html).run()
+  if (!ok)
+    ed.chain().insertContentAt(ed.state.doc.content.size, html).run()
 }
 
 function insertImage(url: string, alt = '企业图库插图'): void {
-  editor.value?.chain().focus().setImage({ src: url, alt }).run()
+  const ed = editor.value
+  if (!ed)
+    return
+  const ok = ed.isFocused
+    ? ed.chain().focus().setImage({ src: url, alt }).run()
+    : ed.chain().focus('end').setImage({ src: url, alt }).run()
+  if (!ok)
+    ed.chain().insertContentAt(ed.state.doc.content.size, { type: 'image', attrs: { src: url, alt } }).run()
 }
 
 function replaceSelection(text: string): void {
