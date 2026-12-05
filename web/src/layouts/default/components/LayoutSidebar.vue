@@ -20,8 +20,12 @@
       <SlotRenderer :name="SLOT_KEYS.layoutSidebarBottom" />
       <div
         class="n1-sidebar-collapse"
+        role="button"
+        tabindex="0"
         :title="app.effectiveSidebarCollapsed ? '展开侧栏' : '收起侧栏'"
         @click="app.toggleSidebar()"
+        @keydown.enter.prevent="app.toggleSidebar()"
+        @keydown.space.prevent="app.toggleSidebar()"
       >
         <el-icon :size="18">
           <Expand v-if="app.effectiveSidebarCollapsed" />

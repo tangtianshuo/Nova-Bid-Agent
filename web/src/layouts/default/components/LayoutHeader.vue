@@ -37,7 +37,7 @@ import DefaultUserDropdown from '../defaults/DefaultUserDropdown.vue'
 }
 
 .n1-header-left {
-  margin-left: 8px;
+  margin-left: 4px;
   display: flex;
   align-items: center;
   min-width: 0;
@@ -46,6 +46,6 @@ import DefaultUserDropdown from '../defaults/DefaultUserDropdown.vue'
 .n1-header-right {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 </style>

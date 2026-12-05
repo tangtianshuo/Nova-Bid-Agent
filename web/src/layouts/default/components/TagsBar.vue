@@ -166,21 +166,23 @@ watch(
   display: none;
 }
 
-/* 页签：圆角浅底块（激活主色浅底 + 主色文字） */
+/* 页签：圆角浅底块（激活主色浅底 + 主色文字 + 精细描边） */
 .n1-tag {
   height: 28px;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   padding: 0 10px;
+  border: 1px solid transparent;
   border-radius: var(--n1-radius-small);
   font-size: 12px;
   color: var(--n1-text-2);
   cursor: pointer;
   white-space: nowrap;
   transition:
-    background-color 0.2s,
-    color 0.2s;
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease;
 }
 
 .n1-tag:hover {
@@ -192,6 +194,7 @@ watch(
 .n1-tag-icon {
   font-size: 13px;
   color: var(--n1-text-3);
+  transition: color 0.18s ease;
 }
 
 .n1-tag:hover .n1-tag-icon,
@@ -201,8 +204,9 @@ watch(
 
 .n1-tag.active {
   background: var(--n1-color-primary-bg-light);
+  border-color: rgba(37, 99, 235, 0.22);
   color: var(--n1-color-primary);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .n1-tag-close {

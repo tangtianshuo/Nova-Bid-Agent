@@ -105,20 +105,30 @@ function handleCommand(command: string | number | object): void {
 }
 
 .n1-tool-btn {
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 50%;
+  border-radius: 9px;
+  border: 1px solid var(--n1-card-border);
+  background: var(--n1-card-bg);
   color: var(--n1-text-2);
   cursor: pointer;
-  outline: none;
-  transition: background-color 0.2s;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease;
 }
 
 .n1-tool-btn:hover {
-  background: var(--n1-fill-hover);
+  background: var(--n1-color-primary-bg-light);
+  border-color: rgba(37, 99, 235, 0.26);
   color: var(--n1-color-primary);
+}
+
+.n1-tool-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--n1-focus-ring);
 }
 </style>

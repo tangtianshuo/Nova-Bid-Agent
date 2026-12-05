@@ -78,15 +78,24 @@ async function handleCommand(command: string | number | object): Promise<void> {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 3px 10px 3px 3px;
-  border-radius: 18px;
+  padding: 3px 10px 3px 4px;
+  border-radius: 20px;
+  border: 1px solid var(--n1-card-border);
+  background: var(--n1-card-bg);
   cursor: pointer;
-  outline: none;
-  transition: background-color 0.2s;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease;
 }
 
 .user-trigger:hover {
-  background: var(--n1-fill-hover);
+  background: var(--n1-surface-subtle);
+  border-color: rgba(37, 99, 235, 0.26);
+}
+
+.user-trigger:focus-visible {
+  outline: none;
+  box-shadow: var(--n1-focus-ring);
 }
 
 .n1-avatar {
@@ -97,13 +106,14 @@ async function handleCommand(command: string | number | object): Promise<void> {
   justify-content: center;
   border-radius: 50%;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
   color: #fff;
-  background: var(--n1-color-primary);
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
 }
 
 .n1-user-name {
   font-size: 13px;
+  font-weight: 500;
   color: var(--n1-text-1);
 }
 </style>

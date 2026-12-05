@@ -86,3 +86,28 @@ body {
   margin-top: 12px;
   justify-content: flex-end;
 }
+
+/* 等宽数字排版：KPI 数值、字数、积分余额、耗时对齐不跳动 */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 全局键盘焦点环（保障无鼠标导航可见性，遵循 WCAG 2.2） */
+button:focus-visible,
+a:focus-visible,
+[tabindex]:focus-visible {
+  outline: none;
+  box-shadow: var(--n1-focus-ring);
+}
+
+/* 遵循系统减少动态效果偏好 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
