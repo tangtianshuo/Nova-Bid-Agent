@@ -62,6 +62,7 @@ const tenantName = computed(() => auth.tenant?.name || '默认工作空间')
 
 const loadingDashboard = ref(false)
 const subscriptionExpired = ref(false)
+const showDashboardContent = computed(() => canViewDashboard.value && !subscriptionExpired.value)
 const overview = ref<DashboardOverviewVO>({
   activeProposals: 0,
   activeMomPercent: 0,
@@ -259,7 +260,7 @@ function navigateTo(path: string): void {
         <el-icon class="expired-icon" :size="18">
           <WarningFilled />
         </el-icon>
-        <div>
+        <div class="expired-text">
           <div class="expired-title">
             当前租户订阅已到期或尚未开通有效套餐
           </div>
@@ -268,13 +269,19 @@ function navigateTo(path: string): void {
           </div>
         </div>
       </div>
-      <el-button type="primary" size="small" @click="navigateTo('/tenant/workspace')">
+      <el-button
+        v-if="canViewCredit"
+        type="primary"
+        size="small"
+        @click="navigateTo('/tenant/workspace')"
+      >
         前往续费
       </el-button>
+      <span v-else class="expired-admin-hint">请联系租户管理员续费</span>
     </section>
 
     <!-- 核心编标 KPI 四卡（有看板权限且订阅有效时展示） -->
-    <section v-if="canViewDashboard && !subscriptionExpired" v-loading="loadingDashboard" class="kpi-grid">
+    <section v-if="showDashboardContent" v-loading="loadingDashboard" class="kpi-grid">
       <article class="kpi-tile">
         <div class="kpi-head">
           <span class="kpi-label">进行中方案</span>
@@ -369,10 +376,10 @@ function navigateTo(path: string): void {
         <header class="panel-header">
           <div>
             <h2 class="panel-title">
-              {{ canViewDashboard ? '最近编标方案' : '快速开始编标' }}
+              {{ showDashboardContent ? '最近编标方案' : '快速开始编标' }}
             </h2>
             <p class="panel-subtitle">
-              {{ canViewDashboard ? '按最近操作排序，一键直达 AI 四步工作台续写' : '按业务模块快速切入你的日常工作' }}
+              {{ showDashboardContent ? '按最近操作排序，一键直达 AI 四步工作台续写' : '按业务模块快速切入你的日常工作' }}
             </p>
           </div>
           <el-button
@@ -388,8 +395,8 @@ function navigateTo(path: string): void {
           </el-button>
         </header>
 
-        <!-- 有看板权限：方案续写列表 -->
-        <template v-if="canViewDashboard && !subscriptionExpired">
+        <!-- 有看板权限且订阅有效：方案续写列表 -->
+        <template v-if="showDashboardContent">
           <div v-if="recentProposals.length > 0" class="proposal-list">
             <div
               v-for="item in recentProposals"
@@ -417,6 +424,7 @@ function navigateTo(path: string): void {
               </div>
 
               <el-button
+                v-if="canViewProject"
                 type="primary"
                 plain
                 size="small"
@@ -427,7 +435,7 @@ function navigateTo(path: string): void {
             </div>
           </div>
 
-          <div v-else class="empty-block">
+          <div v-else-if="!loadingDashboard" class="empty-block">
             <p class="empty-title">
               暂无进行中的技术标方案
             </p>
@@ -498,7 +506,7 @@ function navigateTo(path: string): void {
           </li>
         </ol>
 
-        <div v-if="canViewDashboard && assetEntries.length > 0" class="quick-links-section">
+        <div v-if="showDashboardContent && assetEntries.length > 0" class="quick-links-section">
           <div class="quick-links-title">
             常用业务入口
           </div>
@@ -690,7 +698,8 @@ function navigateTo(path: string): void {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 12px 16px;
   padding: 14px 18px;
   border-radius: var(--n1-radius);
   border: 1px solid rgba(234, 88, 12, 0.28);
@@ -701,6 +710,19 @@ function navigateTo(path: string): void {
   display: flex;
   align-items: flex-start;
   gap: 10px;
+  flex: 1;
+  min-width: 0;
+}
+
+.expired-text {
+  min-width: 0;
+}
+
+.expired-admin-hint {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--n1-color-accent);
+  white-space: nowrap;
 }
 
 .expired-icon {
@@ -936,9 +958,12 @@ function navigateTo(path: string): void {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+  min-width: 0;
 }
 
 .proposal-project {
+  min-width: 0;
+  max-width: 100%;
   font-size: 14px;
   font-weight: 600;
   color: var(--n1-text-1);

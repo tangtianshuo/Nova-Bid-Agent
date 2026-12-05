@@ -313,7 +313,7 @@ async function handleRegister(): Promise<void> {
   .register-shell {
     width: 480px;
     min-height: auto;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .register-panel {
@@ -322,6 +322,25 @@ async function handleRegister(): Promise<void> {
 
   .register-card {
     max-width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .register-panel {
+    padding: 22px 18px 26px;
+  }
+
+  .tenant-type-group {
+    flex-direction: column;
+  }
+
+  .tenant-type-group :deep(.el-radio-button__inner) {
+    border-radius: var(--n1-radius-small) !important;
+    border-left: 1px solid var(--n1-border);
+  }
+
+  .tenant-type-group :deep(.el-radio-button + .el-radio-button) {
+    margin-top: 8px;
   }
 }
 </style>

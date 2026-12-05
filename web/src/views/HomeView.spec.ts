@@ -125,7 +125,34 @@ describe('HomeView（nova-bid-agent 业务指挥台）', () => {
     expect(wrapper.text()).toContain('AI 四步编标流水线')
   })
 
-  it('到期租户遇到 300400002 时展示温和的续费引导条并可跳转订阅中心', async () => {
+  it('到期租户遇到 300400002 且有积分权限时展示续费按钮并切换左栏标题为快速开始', async () => {
+    mockGetOverview.mockRejectedValue(new ApiError('当前租户订阅已到期或未开通，请续费', 300400002))
+    mockGetTracking.mockRejectedValue(new ApiError('当前租户订阅已到期或未开通，请续费', 300400002))
+    mockGetCredit.mockResolvedValue({
+      tenantId: 't-1',
+      periodBalance: 0,
+      bonusBalance: 0,
+      totalBalance: 0,
+      periodGranted: 0,
+      periodStart: 0,
+      periodEnd: 0,
+      totalGranted: 0,
+      totalConsumed: 0,
+    })
+
+    const wrapper = mountHome(['bid:dashboard:view', 'tenant:credit:query'])
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('当前租户订阅已到期')
+    expect(wrapper.text()).toContain('快速开始编标')
+    expect(wrapper.text()).not.toContain('最近编标方案')
+    const renewBtn = wrapper.findAll('button').find(b => b.text().includes('前往续费'))
+    expect(renewBtn).toBeDefined()
+    await renewBtn!.trigger('click')
+    expect(pushMock).toHaveBeenCalledWith('/tenant/workspace')
+  })
+
+  it('到期租户无 tenant:credit:query 权限时不渲染前往续费按钮（防跳 404），改为提示联系管理员', async () => {
     mockGetOverview.mockRejectedValue(new ApiError('当前租户订阅已到期或未开通，请续费', 300400002))
     mockGetTracking.mockRejectedValue(new ApiError('当前租户订阅已到期或未开通，请续费', 300400002))
 
@@ -133,10 +160,48 @@ describe('HomeView（nova-bid-agent 业务指挥台）', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('当前租户订阅已到期')
+    expect(wrapper.text()).toContain('请联系租户管理员续费')
     const renewBtn = wrapper.findAll('button').find(b => b.text().includes('前往续费'))
-    expect(renewBtn).toBeDefined()
-    await renewBtn!.trigger('click')
-    expect(pushMock).toHaveBeenCalledWith('/tenant/workspace')
+    expect(renewBtn).toBeUndefined()
+  })
+
+  it('仅有看板权限而无 bid:project:query 权限时不渲染进入工作台按钮（防跳 404）', async () => {
+    mockGetOverview.mockResolvedValue({
+      activeProposals: 1,
+      activeMomPercent: 0,
+      monthWords: 1000,
+      todayWords: 100,
+      monthCompleted: 0,
+      todayCompleted: 0,
+      avgDurationDays: 1,
+      avgDurationMomPercent: 0,
+    })
+    mockGetTracking.mockResolvedValue({
+      list: [
+        {
+          proposalId: 'prop-202',
+          projectId: 'proj-2',
+          projectTitle: '某市水利枢纽工程',
+          proposalName: '技术标方案',
+          deptName: '工程部',
+          ownerName: '李工',
+          stageGroup: 'writing',
+          stageLabel: '正文生成中',
+          progressPercent: 40,
+          totalWords: 8000,
+          targetWords: 20000,
+          updateTime: '2026-12-05T08:00:00.000Z',
+        },
+      ],
+      total: 1,
+    })
+
+    const wrapper = mountHome(['bid:dashboard:view'])
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('某市水利枢纽工程')
+    const enterBtn = wrapper.findAll('button').find(b => b.text().includes('进入工作台'))
+    expect(enterBtn).toBeUndefined()
   })
 
   it('有权限但尚无进行中方案时展示引导空状态与创建入口', async () => {

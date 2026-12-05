@@ -179,7 +179,7 @@ describe('http 鉴权注入与 401 处理', () => {
     expect(ElMessage.error).toHaveBeenCalledWith('账号或密码错误')
   })
 
-  it('silentError=true 时业务错误仍 reject ApiError 但不弹出 ElMessage.error', async () => {
+  it('silentError=true 时业务错误（HTTP 200 非 0 与 HTTP 400）均 reject ApiError 且不弹出 ElMessage.error', async () => {
     vi.mocked(ElMessage.error).mockClear()
     http.defaults.adapter = async (config) => ({
       data: { code: 300400002, message: '当前租户订阅已到期或未开通，请续费' },
@@ -188,6 +188,24 @@ describe('http 鉴权注入与 401 处理', () => {
       headers: {},
       config,
     })
+
+    await expect(http.get('/bid/dashboard/overview', { silentError: true }))
+      .rejects
+      .toMatchObject({ name: 'ApiError', code: 300400002 })
+    expect(ElMessage.error).not.toHaveBeenCalled()
+
+    http.defaults.adapter = (config) => {
+      const response = {
+        data: { code: 300400002, message: '当前租户订阅已到期或未开通，请续费' },
+        status: 400,
+        statusText: 'Bad Request',
+        headers: {},
+        config,
+      }
+      return Promise.reject(
+        new AxiosError('Request failed with status code 400', AxiosError.ERR_BAD_REQUEST, config, null, response as never),
+      )
+    }
 
     await expect(http.get('/bid/dashboard/overview', { silentError: true }))
       .rejects
