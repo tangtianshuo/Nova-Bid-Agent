@@ -11,9 +11,14 @@ test.beforeEach(async ({ page, request }) => {
 })
 
 test.describe('后端连通性', () => {
-  test('首页健康检查显示「正常」', async ({ page }) => {
+  test('首页经 Vite 代理拉通业务看板概览接口并渲染核心 KPI', async ({ page }) => {
+    const overviewRespPromise = page.waitForResponse(
+      resp => resp.url().includes('/api/bid/dashboard/overview') && resp.request().method() === 'GET',
+    )
     await page.goto('/')
-    await page.getByRole('button', { name: '检查 /api/health' }).click()
-    await expect(page.locator('.el-tag', { hasText: '正常' })).toBeVisible()
+    const overviewResp = await overviewRespPromise
+    expect(overviewResp.status()).toBe(200)
+    await expect(page.getByRole('heading', { name: 'nova-bid-agent' })).toBeVisible()
+    await expect(page.getByText('进行中方案')).toBeVisible()
   })
 })
