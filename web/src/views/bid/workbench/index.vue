@@ -6,10 +6,10 @@
 -->
 <template>
   <div v-loading="loading" class="workbench-page">
-    <el-card class="workbench-header-card">
+    <section class="workbench-header-card">
       <div class="workbench-top">
         <div class="workbench-title-area">
-          <el-button link type="primary" @click="goBack">
+          <el-button link type="primary" class="back-btn" @click="goBack">
             ← 返回项目列表
           </el-button>
           <span class="divider">|</span>
@@ -17,14 +17,21 @@
           <el-tag v-if="proposal?.isPrimary" size="small" type="warning" effect="dark">
             首
           </el-tag>
-          <el-tag v-if="proposal" size="small" type="info" effect="plain">
+          <el-tag
+            v-if="proposal"
+            size="small"
+            type="info"
+            effect="plain"
+            class="project-pill"
+          >
             {{ proposal.project.projectCode }} · {{ proposal.project.title }}
           </el-tag>
         </div>
 
-        <el-tag type="success" effect="plain">
-          {{ savedHint }}
-        </el-tag>
+        <span class="sync-status-pill">
+          <span class="sync-dot" />
+          <span>{{ savedHint }}</span>
+        </span>
       </div>
 
       <el-steps :active="activeStep - 1" finish-status="success" simple class="workbench-steps">
@@ -33,7 +40,7 @@
         <el-step title="Step 3 生成标书目录" @click="activeStep = 3" />
         <el-step title="Step 4 生成正文与导出" @click="activeStep = 4" />
       </el-steps>
-    </el-card>
+    </section>
 
     <template v-if="proposal">
       <Step1Setup
@@ -157,13 +164,18 @@ function goBack(): void {
 
 <style scoped>
 .workbench-page {
+  padding: 16px;
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 
 .workbench-header-card {
+  padding: 16px 18px;
   border-radius: var(--n1-radius);
+  border: 1px solid var(--n1-card-border);
+  background: var(--n1-card-bg);
+  box-shadow: var(--n1-card-shadow);
 }
 
 .workbench-top {
@@ -171,15 +183,19 @@ function goBack(): void {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
   flex-wrap: wrap;
 }
 
 .workbench-title-area {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   flex-wrap: wrap;
+}
+
+.back-btn {
+  font-weight: 500;
 }
 
 .divider {
@@ -188,12 +204,56 @@ function goBack(): void {
 
 .proposal-title {
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 700;
+  letter-spacing: -0.01em;
   color: var(--n1-text-1);
+}
+
+.project-pill {
+  max-width: 380px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sync-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--n1-text-2);
+  background: var(--n1-surface-subtle);
+  border: 1px solid var(--n1-border);
+}
+
+.sync-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10b981;
+}
+
+.workbench-steps {
+  border-radius: 9px;
+  background: var(--n1-surface-subtle);
+  border: 1px solid var(--n1-divider);
+  padding: 10px 18px;
 }
 
 .workbench-steps :deep(.el-step) {
   cursor: pointer;
+}
+
+.workbench-steps :deep(.el-step__title) {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.workbench-steps :deep(.el-step__title.is-process) {
+  font-weight: 700;
+  color: var(--n1-color-primary);
 }
 
 .placeholder-box {

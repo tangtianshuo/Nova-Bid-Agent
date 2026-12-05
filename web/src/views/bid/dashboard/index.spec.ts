@@ -6,7 +6,10 @@
  */
 import { flushPromises, mount } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
+import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { useAppStore } from '@/stores/app'
 
 import BidDashboardPage from './index.vue'
 
@@ -15,6 +18,7 @@ const mockStage = vi.fn()
 const mockEff = vi.fn()
 const mockTracking = vi.fn()
 const mockPush = vi.fn()
+const mockSetOption = vi.fn()
 
 vi.mock('vue-router', () => ({
   useRouter: () => ({ push: mockPush }),
@@ -23,7 +27,7 @@ vi.mock('vue-router', () => ({
 vi.mock('echarts/core', () => ({
   use: vi.fn(),
   init: vi.fn(() => ({
-    setOption: vi.fn(),
+    setOption: mockSetOption,
     resize: vi.fn(),
     dispose: vi.fn(),
   })),
@@ -80,9 +84,11 @@ describe('BidDashboardPage', () => {
   })
 
   it('挂载后渲染 4 张 KPI 卡片与项目追踪表并支持直达工作台', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
     const wrapper = mount(BidDashboardPage, {
       global: {
-        plugins: [ElementPlus],
+        plugins: [pinia, ElementPlus],
         stubs: {
           N1Table: {
             props: ['data', 'columns', 'loading'],
@@ -110,5 +116,34 @@ describe('BidDashboardPage', () => {
     expect(btn).toBeDefined()
     await btn!.trigger('click')
     expect(mockPush).toHaveBeenCalledWith('/bid/workbench/prop-1')
+  })
+
+  it('应用智标蓝图表配色并在切换深色模式时实时重绘图表主题', async () => {
+    localStorage.clear()
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const app = useAppStore()
+    app.setTheme('light')
+
+    mount(BidDashboardPage, {
+      global: {
+        plugins: [pinia, ElementPlus],
+        stubs: { N1Table: true },
+      },
+    })
+
+    await flushPromises()
+
+    expect(mockSetOption).toHaveBeenCalled()
+    const initialOptions = mockSetOption.mock.calls.map(c => c[0] as Record<string, unknown>)
+    expect(initialOptions.some(opt => Array.isArray(opt.color) && opt.color.includes('#2563EB'))).toBe(true)
+
+    const beforeCount = mockSetOption.mock.calls.length
+    app.setTheme('dark')
+    await flushPromises()
+
+    expect(mockSetOption.mock.calls.length).toBeGreaterThan(beforeCount)
+    const darkOptions = mockSetOption.mock.calls.slice(beforeCount).map(c => c[0] as Record<string, { textStyle?: { color?: string } }>)
+    expect(darkOptions.some(opt => opt.legend?.textStyle?.color === '#94A3B8')).toBe(true)
   })
 })
