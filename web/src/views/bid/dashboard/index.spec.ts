@@ -143,7 +143,18 @@ describe('BidDashboardPage', () => {
     await flushPromises()
 
     expect(mockSetOption.mock.calls.length).toBeGreaterThan(beforeCount)
-    const darkOptions = mockSetOption.mock.calls.slice(beforeCount).map(c => c[0] as Record<string, { textStyle?: { color?: string } }>)
-    expect(darkOptions.some(opt => opt.legend?.textStyle?.color === '#94A3B8')).toBe(true)
+    const darkOptions = mockSetOption.mock.calls.slice(beforeCount).map(c => c[0] as Record<string, unknown>)
+    expect(darkOptions.some(opt => (opt.legend as { textStyle?: { color?: string } })?.textStyle?.color === '#94A3B8')).toBe(true)
+    expect(darkOptions.some(opt => (opt.tooltip as { backgroundColor?: string })?.backgroundColor === '#1C222D')).toBe(true)
+    expect(darkOptions.some(opt => (opt.xAxis as { axisLabel?: { color?: string } })?.axisLabel?.color === '#94A3B8')).toBe(true)
+
+    const beforeLightCount = mockSetOption.mock.calls.length
+    app.setTheme('light')
+    await flushPromises()
+
+    expect(mockSetOption.mock.calls.length).toBeGreaterThan(beforeLightCount)
+    const lightOptions = mockSetOption.mock.calls.slice(beforeLightCount).map(c => c[0] as Record<string, unknown>)
+    expect(lightOptions.some(opt => (opt.tooltip as { backgroundColor?: string })?.backgroundColor === '#FFFFFF')).toBe(true)
+    expect(lightOptions.some(opt => (opt.legend as { textStyle?: { color?: string } })?.textStyle?.color === '#475569')).toBe(true)
   })
 })

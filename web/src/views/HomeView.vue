@@ -762,7 +762,7 @@ function navigateTo(path: string): void {
 }
 
 .kpi-tile:hover {
-  border-color: rgba(37, 99, 235, 0.32);
+  border-color: var(--n1-color-primary-border-subtle);
 }
 
 .kpi-head {
@@ -793,13 +793,13 @@ function navigateTo(path: string): void {
 }
 
 .kpi-icon-cyan {
-  color: #0284c7;
-  background: rgba(14, 165, 233, 0.12);
+  color: var(--n1-color-info);
+  background: var(--n1-color-info-bg-light);
 }
 
 .kpi-icon-green {
-  color: #059669;
-  background: rgba(16, 185, 129, 0.12);
+  color: var(--n1-color-success);
+  background: var(--n1-color-success-bg-light);
 }
 
 .kpi-icon-amber {

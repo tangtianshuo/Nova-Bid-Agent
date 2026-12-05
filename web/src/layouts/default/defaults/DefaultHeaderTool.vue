@@ -123,7 +123,7 @@ function handleCommand(command: string | number | object): void {
 
 .n1-tool-btn:hover {
   background: var(--n1-color-primary-bg-light);
-  border-color: rgba(37, 99, 235, 0.26);
+  border-color: var(--n1-color-primary-border-subtle);
   color: var(--n1-color-primary);
 }
 

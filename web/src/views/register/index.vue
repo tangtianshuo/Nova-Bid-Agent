@@ -317,7 +317,15 @@ async function handleRegister(): Promise<void> {
   }
 
   .register-panel {
-    padding: 28px 24px 32px;
+    padding: 24px 24px 30px;
+  }
+
+  .register-logo-img {
+    display: none;
+  }
+
+  .register-title {
+    margin-top: 0;
   }
 
   .register-card {

@@ -21,17 +21,17 @@ export const BRAND_HIGHLIGHTS: readonly BrandHighlightItem[] = [
   {
     key: 'parse',
     title: '招标文件 AI 深度解析',
-    desc: '自动拆解招标需求、评分细则与废标红线，结构化沉淀项目上下文。',
+    desc: '自动拆解招标需求、评分细则与废标红线，沉淀项目上下文。',
   },
   {
     key: 'write',
     title: '多方案并行与流式编标',
-    desc: '同项目维护多份技术标方案，结合企业知识库素材逐章流式生成正文。',
+    desc: '同项目并行维护多份技术标，结合知识库逐章流式写作。',
   },
   {
     key: 'audit',
     title: '暗标合规体检与一键导出',
-    desc: '自动排查敏感词与版式风险，按标准工程样式规范导出 Word 成果。',
+    desc: '自动排查敏感词与版式风险，按工程规范一键导出 Word。',
   },
 ]
 

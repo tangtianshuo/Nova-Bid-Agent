@@ -12,9 +12,15 @@
   --n1-color-primary-active: #1e40af;
   --n1-color-primary-bg-light: #eff6ff;
 
-  /* 强调点缀（高优先级 AI 洞察 / 重要状态徽章，克制使用） */
+  /* 强调与语义辅助色（克制使用，明暗自动翻转） */
   --n1-color-accent: #ea580c;
   --n1-color-accent-bg-light: #fff7ed;
+  --n1-color-info: #0284c7;
+  --n1-color-info-bg-light: rgba(14, 165, 233, 0.12);
+  --n1-color-success: #059669;
+  --n1-color-success-bg-light: rgba(16, 185, 129, 0.12);
+  --n1-color-primary-border-subtle: rgba(37, 99, 235, 0.24);
+  --n1-avatar-gradient: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
 
   /* 画布：极浅冷蓝灰，衬托纯白卡片层次 */
   --n1-canvas: #f4f6fa;
@@ -68,6 +74,12 @@ html.dark {
 
   --n1-color-accent: #fb923c;
   --n1-color-accent-bg-light: rgba(251, 146, 60, 0.14);
+  --n1-color-info: #38bdf8;
+  --n1-color-info-bg-light: rgba(56, 189, 248, 0.16);
+  --n1-color-success: #34d399;
+  --n1-color-success-bg-light: rgba(52, 211, 153, 0.16);
+  --n1-color-primary-border-subtle: rgba(59, 130, 246, 0.34);
+  --n1-avatar-gradient: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
 
   --n1-canvas: #0e1117;
 

@@ -5,7 +5,7 @@
  * 描述: 租户自助「订阅与积分」工作台：展示当前套餐与配额用量、个人升企业、双余额池积分、自助下单与流水记录
 -->
 <template>
-  <div class="page-container">
+  <div class="page-container n1-page-card">
     <el-row :gutter="16">
       <el-col :xs="24" :md="12">
         <el-card v-loading="loading">
@@ -290,7 +290,8 @@ function formatStorageUsage(): string {
 }
 
 .credit-total {
-  font-weight: 600;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   color: var(--n1-color-primary);
 }
 
@@ -305,23 +306,34 @@ function formatStorageUsage(): string {
 }
 
 .plan-card {
-  padding: 16px;
+  padding: 18px;
   border: 1px solid var(--n1-card-border);
   border-radius: var(--n1-radius);
+  background: var(--n1-surface-subtle);
   display: flex;
   flex-direction: column;
   gap: 10px;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.plan-card:hover {
+  border-color: var(--n1-color-primary-border-subtle);
+  box-shadow: var(--n1-card-shadow);
 }
 
 .plan-name {
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--n1-text-1);
 }
 
 .plan-price {
-  font-size: 20px;
-  font-weight: 700;
+  font-size: 22px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
   color: var(--n1-color-primary);
 }
 

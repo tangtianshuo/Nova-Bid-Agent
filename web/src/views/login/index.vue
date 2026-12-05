@@ -237,11 +237,15 @@ async function handleLogin(): Promise<void> {
   .login-shell {
     width: 460px;
     min-height: auto;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .login-panel {
-    padding: 28px 24px 32px;
+    padding: 24px 24px 30px;
+  }
+
+  .login-brand {
+    display: none;
   }
 
   .login-card {

@@ -210,9 +210,14 @@ function goBack(): void {
 }
 
 .project-pill {
-  max-width: 380px;
+  max-width: min(380px, 100%);
+}
+
+.project-pill :deep(.el-tag__content) {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .sync-status-pill {
@@ -232,7 +237,7 @@ function goBack(): void {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #10b981;
+  background: var(--n1-color-success);
 }
 
 .workbench-steps {

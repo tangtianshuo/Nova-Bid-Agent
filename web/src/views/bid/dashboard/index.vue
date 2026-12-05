@@ -261,7 +261,7 @@ const columns: N1TableColumn[] = [
   { field: 'stageLabel', title: '当前阶段', width: 120, slot: 'stageLabel' },
   { field: 'progressPercent', title: '编标进度', width: 150, slot: 'progressPercent' },
   { field: 'totalWords', title: '累计字数', width: 110, align: 'right' },
-  { field: 'updateTime', title: '最近操作', minWidth: 165, formatter: dateTimeFormatter },
+  { field: 'updateTime', title: '最近操作', minWidth: 184, formatter: dateTimeFormatter },
   { field: 'action', title: '操作', width: 110, fixed: 'right', slot: 'action' },
 ]
 
@@ -508,7 +508,7 @@ function stageTagType(stage: DashboardStageGroup): 'success' | 'primary' | 'warn
 }
 
 .kpi-card:hover {
-  border-color: rgba(37, 99, 235, 0.32);
+  border-color: var(--n1-color-primary-border-subtle);
 }
 
 .kpi-head {
@@ -539,13 +539,13 @@ function stageTagType(stage: DashboardStageGroup): 'success' | 'primary' | 'warn
 }
 
 .kpi-icon-cyan {
-  color: #0284c7;
-  background: rgba(14, 165, 233, 0.12);
+  color: var(--n1-color-info);
+  background: var(--n1-color-info-bg-light);
 }
 
 .kpi-icon-green {
-  color: #059669;
-  background: rgba(16, 185, 129, 0.12);
+  color: var(--n1-color-success);
+  background: var(--n1-color-success-bg-light);
 }
 
 .kpi-icon-amber {

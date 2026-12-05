@@ -90,7 +90,7 @@ async function handleCommand(command: string | number | object): Promise<void> {
 
 .user-trigger:hover {
   background: var(--n1-surface-subtle);
-  border-color: rgba(37, 99, 235, 0.26);
+  border-color: var(--n1-color-primary-border-subtle);
 }
 
 .user-trigger:focus-visible {
@@ -108,7 +108,7 @@ async function handleCommand(command: string | number | object): Promise<void> {
   font-size: 13px;
   font-weight: 700;
   color: #fff;
-  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  background: var(--n1-avatar-gradient);
 }
 
 .n1-user-name {

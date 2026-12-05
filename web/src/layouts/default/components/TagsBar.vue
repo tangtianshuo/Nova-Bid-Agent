@@ -204,7 +204,7 @@ watch(
 
 .n1-tag.active {
   background: var(--n1-color-primary-bg-light);
-  border-color: rgba(37, 99, 235, 0.22);
+  border-color: var(--n1-color-primary-border-subtle);
   color: var(--n1-color-primary);
   font-weight: 600;
 }
