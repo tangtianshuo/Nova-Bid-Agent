@@ -6,6 +6,7 @@
  */
 import type { Router } from 'vue-router'
 
+import { BRAND_NAME } from '@/config/brand'
 import { useAuthStore } from '@/stores/auth'
 import { useTagsViewStore } from '@/stores/tags-view'
 
@@ -63,6 +64,6 @@ export function setupRouterGuard(router: Router): void {
 
     // RouteMeta.title 自动写页面标题
     const title = to.meta.title as string | undefined
-    document.title = title ? `${title} · n-1` : 'n-1'
+    document.title = title ? `${title} · ${BRAND_NAME}` : BRAND_NAME
   })
 }

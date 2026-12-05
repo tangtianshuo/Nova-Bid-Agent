@@ -18,10 +18,16 @@ import 'vxe-pc-ui/lib/style.css'
 import 'vxe-table/lib/style.css'
 import '@/styles/index.css'
 
+import NovaLogo from '@/components/brand/NovaLogo.vue'
+import { SLOT_KEYS } from '@/framework/slots/keys'
+import { registerComponentOverride } from '@/framework/slots/registry'
+
 import App from './App.vue'
 import { hasPermi } from './directives/has-permi'
 import router from './router'
 import { setupRouterGuard } from './router/guard'
+
+registerComponentOverride(SLOT_KEYS.layoutLogo, NovaLogo)
 
 const app = createApp(App)
 
