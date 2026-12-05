@@ -1,9 +1,10 @@
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios'
+import { ElMessage } from 'element-plus'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { http } from './http'
 
-// element-plus 的 ElMessage 依赖 DOM 渲染，node 环境下 mock 掉（本组用例只走成功路径，不触发提示）
+// element-plus 的 ElMessage 依赖 DOM 渲染，node 环境下 mock 掉并保留 spy 供静默错误用例断言
 vi.mock('element-plus', () => ({ ElMessage: { error: vi.fn() } }))
 
 /**
@@ -165,6 +166,7 @@ describe('http 鉴权注入与 401 处理', () => {
   })
 
   it('HTTP 200 但 code 非 0 应 reject 携带分段错误码的 ApiError（如登录口令错误）', async () => {
+    vi.mocked(ElMessage.error).mockClear()
     http.defaults.adapter = async (config) => ({
       data: { code: 100000000, message: '账号或密码错误' },
       status: 200,
@@ -174,5 +176,46 @@ describe('http 鉴权注入与 401 处理', () => {
     })
 
     await expect(http.get('/demo')).rejects.toMatchObject({ name: 'ApiError', code: 100000000 })
+    expect(ElMessage.error).toHaveBeenCalledWith('账号或密码错误')
+  })
+
+  it('silentError=true 时业务错误仍 reject ApiError 但不弹出 ElMessage.error', async () => {
+    vi.mocked(ElMessage.error).mockClear()
+    http.defaults.adapter = async (config) => ({
+      data: { code: 300400002, message: '当前租户订阅已到期或未开通，请续费' },
+      status: 200,
+      statusText: 'OK',
+      headers: {},
+      config,
+    })
+
+    await expect(http.get('/bid/dashboard/overview', { silentError: true }))
+      .rejects
+      .toMatchObject({ name: 'ApiError', code: 300400002 })
+    expect(ElMessage.error).not.toHaveBeenCalled()
+  })
+
+  it('silentError=true 时 HTTP 401 仍应清 token、跳登录页并 reject ApiError(401)', async () => {
+    localStorage.setItem('N1_TOKEN', 'expired-token')
+    const fakeLocation = { pathname: '/home', search: '', href: '' }
+    vi.stubGlobal('location', fakeLocation)
+    http.defaults.adapter = (config) => {
+      const response = {
+        data: { code: 401, message: '未登录或登录已过期' },
+        status: 401,
+        statusText: 'Unauthorized',
+        headers: {},
+        config,
+      }
+      return Promise.reject(
+        new AxiosError('Request failed with status code 401', AxiosError.ERR_BAD_RESPONSE, config, null, response as never),
+      )
+    }
+
+    await expect(http.get('/bid/dashboard/overview', { silentError: true }))
+      .rejects
+      .toMatchObject({ name: 'ApiError', code: 401 })
+    expect(localStorage.getItem('N1_TOKEN')).toBeNull()
+    expect(fakeLocation.href).toBe('/login?redirect=' + encodeURIComponent('/home'))
   })
 })

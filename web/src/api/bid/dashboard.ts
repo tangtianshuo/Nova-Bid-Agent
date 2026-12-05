@@ -58,8 +58,12 @@ export interface DashboardTrackingParam extends PageParam {
   keyword?: string
 }
 
-export async function getBidDashboardOverview(): Promise<DashboardOverviewVO> {
-  const { data } = await http.get<DashboardOverviewVO>('/bid/dashboard/overview')
+export async function getBidDashboardOverview(
+  options?: { silentError?: boolean },
+): Promise<DashboardOverviewVO> {
+  const { data } = await http.get<DashboardOverviewVO>('/bid/dashboard/overview', {
+    silentError: options?.silentError,
+  })
   return data
 }
 
@@ -84,7 +88,11 @@ export async function getBidDashboardEfficiency(
 
 export async function getBidDashboardTracking(
   params: DashboardTrackingParam,
+  options?: { silentError?: boolean },
 ): Promise<PageResult<DashboardTrackingItemVO>> {
-  const { data } = await http.get<PageResult<DashboardTrackingItemVO>>('/bid/dashboard/tracking', { params })
+  const { data } = await http.get<PageResult<DashboardTrackingItemVO>>('/bid/dashboard/tracking', {
+    params,
+    silentError: options?.silentError,
+  })
   return data
 }

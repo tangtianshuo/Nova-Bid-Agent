@@ -50,8 +50,12 @@ export interface CreditAdjustPayload {
   idempotencyKey?: string
 }
 
-export async function getCreditAccount(): Promise<CreditAccountVO> {
-  const { data } = await http.get<CreditAccountVO>('/tenant/credit/account')
+export async function getCreditAccount(
+  options?: { silentError?: boolean },
+): Promise<CreditAccountVO> {
+  const { data } = await http.get<CreditAccountVO>('/tenant/credit/account', {
+    silentError: options?.silentError,
+  })
   return data
 }
 

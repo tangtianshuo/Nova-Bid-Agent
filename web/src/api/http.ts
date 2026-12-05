@@ -13,6 +13,13 @@ import { getActiveTenantId, removeActiveTenantId } from '@/utils/tenant'
 
 import { SIGNATURE_WRITE_METHODS, isSignableData, resolveSignPath, serializeBody, signRequest } from './signature'
 
+declare module 'axios' {
+  interface AxiosRequestConfig {
+    /** 静默错误：为 true 时不弹出全局 ElMessage.error（仍 reject ApiError；HTTP 401 登出跳转不受影响） */
+    silentError?: boolean
+  }
+}
+
 /** 统一响应结构（与 server/src/common/interfaces/api-response.interface.ts 保持同步维护） */
 export interface ApiResponse<T = unknown> {
   /** 业务状态码：0 成功；非 0 为九位分段错误码（模块 3 位 + 子域 3 位 + 序号 3 位） */
@@ -112,7 +119,8 @@ http.interceptors.response.use(
     // HTTP 2xx 但 code 非 0 的防御性兜底（分段错误码全为正整数，成功码 0 是唯一成功值）
     if (body.code !== 0) {
       const message = body.message || '请求失败'
-      ElMessage.error(message)
+      if (!response.config.silentError)
+        ElMessage.error(message)
       return Promise.reject(new ApiError(message, body.code))
     }
 
@@ -131,7 +139,8 @@ http.interceptors.response.use(
     // 无响应（网络中断/超时）时给统一兜底提示
     const code: number = error?.response?.data?.code ?? -1
     const message = error?.response?.data?.message || '网络异常，请稍后重试'
-    ElMessage.error(message)
+    if (!error?.config?.silentError)
+      ElMessage.error(message)
     return Promise.reject(new ApiError(message, code))
   },
 )
