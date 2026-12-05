@@ -2,7 +2,7 @@
  * 作者: Harley-xk
  * 创建: 2026-09-28
  *
- * 描述: 登录页（根级路由，不进主布局）：账号口令登录，redirect 参数回带；青碧卡片浮起视觉（--n1-* token）
+ * 描述: 登录页（根级路由，不进主布局）：账号口令登录，redirect 参数回带；nova-bid-agent 智标蓝分栏门面
  * 文案契约（浏览器 e2e 依赖）：placeholder「请输入登录账号 / 请输入登录密码」、按钮「登 录」
 -->
 <script setup lang="ts">
@@ -11,6 +11,9 @@ import { ElMessage } from 'element-plus'
 import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import logoUrl from '@/assets/brand/nova-logo.png'
+import AuthBrandShowcase from '@/components/brand/AuthBrandShowcase.vue'
+import { BRAND_NAME, BRAND_TAGLINE } from '@/config/brand'
 import { useAuthStore } from '@/stores/auth'
 
 defineOptions({ name: 'Login' })
@@ -49,54 +52,77 @@ async function handleLogin(): Promise<void> {
 
 <template>
   <div class="login-page">
-    <main class="login-card">
-      <header class="login-brand">
-        <span class="login-logo">n1</span>
-        <h1 class="login-title">
-          n-1
-        </h1>
-        <p class="login-subtitle">
-          企业级全栈项目框架底座
-        </p>
-      </header>
+    <div class="login-shell">
+      <AuthBrandShowcase />
 
-      <form class="login-form" @submit.prevent="handleLogin">
-        <el-input
-          v-model="form.username"
-          size="large"
-          name="username"
-          placeholder="请输入登录账号"
-          :prefix-icon="User"
-          autocomplete="username"
-        />
-        <el-input
-          v-model="form.password"
-          size="large"
-          type="password"
-          name="password"
-          placeholder="请输入登录密码"
-          :prefix-icon="Lock"
-          show-password
-          autocomplete="current-password"
-          @keyup.enter="handleLogin"
-        />
-        <el-button
-          type="primary"
-          size="large"
-          class="login-submit"
-          :loading="loading"
-          native-type="submit"
-        >
-          登 录
-        </el-button>
-        <div class="login-footer">
-          <span>还没有租户账号？</span>
-          <router-link to="/register" class="login-register-link">
-            立即免费注册
-          </router-link>
+      <main class="login-panel">
+        <div class="login-card">
+          <header class="login-brand">
+            <img
+              :src="logoUrl"
+              :alt="BRAND_NAME"
+              class="login-logo-img"
+              width="44"
+              height="44"
+            >
+            <h1 class="login-title">
+              {{ BRAND_NAME }}
+            </h1>
+            <p class="login-subtitle">
+              {{ BRAND_TAGLINE }}
+            </p>
+          </header>
+
+          <form class="login-form" @submit.prevent="handleLogin">
+            <div class="field-group">
+              <label class="field-label" for="login-username">登录账号</label>
+              <el-input
+                id="login-username"
+                v-model="form.username"
+                size="large"
+                name="username"
+                placeholder="请输入登录账号"
+                :prefix-icon="User"
+                autocomplete="username"
+              />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="login-password">登录密码</label>
+              <el-input
+                id="login-password"
+                v-model="form.password"
+                size="large"
+                type="password"
+                name="password"
+                placeholder="请输入登录密码"
+                :prefix-icon="Lock"
+                show-password
+                autocomplete="current-password"
+                @keyup.enter="handleLogin"
+              />
+            </div>
+
+            <el-button
+              type="primary"
+              size="large"
+              class="login-submit"
+              :loading="loading"
+              native-type="submit"
+            >
+              登 录
+            </el-button>
+
+            <div class="login-footer">
+              <span>还没有租户账号？</span>
+              <router-link to="/register" class="login-register-link">
+                立即免费注册
+              </router-link>
+            </div>
+          </form>
         </div>
-      </form>
-    </main>
+      </main>
+    </div>
   </div>
 </template>
 
@@ -104,53 +130,62 @@ async function handleLogin(): Promise<void> {
 .login-page {
   min-height: 100%;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 24px;
-  /* 画布底色由全局 body 提供，此处仅留白 */
+  padding: 24px 16px;
 }
 
-/* 中央白卡片：青碧卡片浮起（白底 + 1px 边框 + 10px 圆角 + 阴影） */
-.login-card {
-  width: 380px;
-  max-width: calc(100vw - 32px);
-  padding: 36px 32px 32px;
-  background: var(--n1-card-bg);
+.login-shell {
+  width: 960px;
+  max-width: 100%;
+  min-height: 560px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  border-radius: 16px;
   border: 1px solid var(--n1-card-border);
-  border-radius: var(--n1-radius);
-  box-shadow: var(--n1-card-shadow);
+  background: var(--n1-card-bg);
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.1);
+  overflow: hidden;
+}
+
+.login-panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 36px;
+  background: var(--n1-card-bg);
+}
+
+.login-card {
+  width: 100%;
+  max-width: 340px;
 }
 
 .login-brand {
-  text-align: center;
+  text-align: left;
   margin-bottom: 28px;
 }
 
-/* 品牌字标：主色底白字 */
-.login-logo {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.login-logo-img {
   width: 44px;
   height: 44px;
-  border-radius: 12px;
-  font-size: 18px;
-  font-weight: 700;
-  color: #fff;
-  background: var(--n1-color-primary);
+  border-radius: 11px;
+  object-fit: cover;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.24);
 }
 
 .login-title {
-  margin: 12px 0 0;
-  font-size: 22px;
+  margin: 14px 0 0;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
   color: var(--n1-text-1);
 }
 
 .login-subtitle {
   margin: 6px 0 0;
   font-size: 13px;
-  color: var(--n1-text-3);
+  color: var(--n1-text-2);
 }
 
 .login-form {
@@ -159,25 +194,58 @@ async function handleLogin(): Promise<void> {
   gap: 16px;
 }
 
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--n1-text-1);
+}
+
 .login-submit {
-  margin-top: 4px;
+  margin-top: 6px;
   width: 100%;
+  height: 42px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
 }
 
 .login-footer {
   display: flex;
   justify-content: center;
   gap: 6px;
+  margin-top: 4px;
   font-size: 13px;
   color: var(--n1-text-3);
 }
 
 .login-register-link {
   color: var(--n1-color-primary);
+  font-weight: 600;
   text-decoration: none;
 }
 
 .login-register-link:hover {
   text-decoration: underline;
+}
+
+@media (max-width: 960px) {
+  .login-shell {
+    width: 460px;
+    min-height: auto;
+    grid-template-columns: 1fr;
+  }
+
+  .login-panel {
+    padding: 28px 24px 32px;
+  }
+
+  .login-card {
+    max-width: 100%;
+  }
 }
 </style>
