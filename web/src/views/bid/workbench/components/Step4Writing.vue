@@ -26,9 +26,13 @@
           v-for="item in flatChapters"
           :key="item.id"
           data-testid="chapter-nav-item"
+          role="button"
+          tabindex="0"
           class="chapter-nav-item"
           :class="{ active: item.id === activeChapterId, 'is-sub': item.level > 1 }"
           @click="selectChapter(item.id)"
+          @keydown.enter.prevent="selectChapter(item.id)"
+          @keydown.space.prevent="selectChapter(item.id)"
         >
           <span class="status-dot" :class="`dot-${item.status}`" />
           <span class="nav-title">{{ item.numbering }} {{ item.title }}</span>
@@ -454,6 +458,12 @@ async function handleExportDocx(): Promise<void> {
   }
 }
 
+@media (max-width: 1080px) {
+  .step4-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .left-outline-pane,
 .center-editor-pane {
   border-radius: var(--n1-radius);
@@ -471,8 +481,8 @@ async function handleExportDocx(): Promise<void> {
 
 .pane-title,
 .chapter-heading {
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 700;
   color: var(--n1-text-1);
 }
 
@@ -492,14 +502,18 @@ async function handleExportDocx(): Promise<void> {
 }
 
 .chapter-nav-item {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
-  border-radius: var(--n1-radius);
+  border-radius: var(--n1-radius-small);
   cursor: pointer;
   font-size: 13px;
   color: var(--n1-text-1);
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease;
 }
 
 .chapter-nav-item:hover {
@@ -507,9 +521,20 @@ async function handleExportDocx(): Promise<void> {
 }
 
 .chapter-nav-item.active {
-  background: var(--el-color-primary-light-9);
-  color: var(--el-color-primary);
+  background: var(--n1-color-primary-bg-light);
+  color: var(--n1-color-primary);
   font-weight: 600;
+}
+
+.chapter-nav-item.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--n1-color-primary);
 }
 
 .chapter-nav-item.is-sub {
@@ -528,12 +553,12 @@ async function handleExportDocx(): Promise<void> {
 }
 
 .dot-generating {
-  background: var(--el-color-primary);
+  background: var(--n1-color-primary);
 }
 
 .dot-generated,
 .dot-edited {
-  background: var(--el-color-success);
+  background: var(--n1-color-success);
 }
 
 .nav-title {
@@ -545,13 +570,14 @@ async function handleExportDocx(): Promise<void> {
 
 .nav-words {
   font-size: 11px;
+  font-variant-numeric: tabular-nums;
   color: var(--n1-text-3);
 }
 
 .left-footer {
   margin-top: 12px;
   padding-top: 10px;
-  border-top: 1px solid var(--n1-border);
+  border-top: 1px solid var(--n1-divider);
 }
 
 .stream-banner {
@@ -566,17 +592,17 @@ async function handleExportDocx(): Promise<void> {
 
 .stream-live-box {
   margin-bottom: 10px;
-  padding: 10px;
-  border: 1px dashed var(--el-color-primary);
-  border-radius: var(--n1-radius);
-  background: var(--n1-fill-hover);
+  padding: 12px 14px;
+  border: 1px dashed var(--n1-color-primary);
+  border-radius: var(--n1-radius-small);
+  background: var(--n1-color-primary-bg-light);
 }
 
 .stream-live-label {
   font-size: 12px;
   font-weight: 600;
-  color: var(--el-color-primary);
-  margin-bottom: 4px;
+  color: var(--n1-color-primary);
+  margin-bottom: 6px;
 }
 
 .stream-live-pre {
@@ -585,6 +611,7 @@ async function handleExportDocx(): Promise<void> {
   overflow-y: auto;
   white-space: pre-wrap;
   font-size: 12px;
+  line-height: 1.6;
   color: var(--n1-text-1);
 }
 
@@ -592,13 +619,18 @@ async function handleExportDocx(): Promise<void> {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: 10px;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--n1-divider);
   font-size: 12px;
   color: var(--n1-text-3);
 }
 
 .disclaimer-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 </style>

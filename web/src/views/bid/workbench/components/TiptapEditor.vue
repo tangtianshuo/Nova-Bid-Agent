@@ -171,10 +171,15 @@ defineExpose({ getJson, insertHtml, insertImage, replaceSelection })
 .tiptap-shell {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--n1-border);
+  border: 1px solid var(--n1-card-border);
   border-radius: var(--n1-radius);
-  background: var(--n1-bg-card);
+  background: var(--n1-card-bg);
   overflow: hidden;
+  transition: border-color 0.18s ease;
+}
+
+.tiptap-shell:focus-within {
+  border-color: var(--n1-color-primary-border-subtle);
 }
 
 .tiptap-toolbar {
@@ -183,9 +188,9 @@ defineExpose({ getJson, insertHtml, insertImage, replaceSelection })
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--n1-border);
-  background: var(--n1-fill-hover);
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--n1-divider);
+  background: var(--n1-surface-subtle);
 }
 
 .toolbar-group {
@@ -198,46 +203,60 @@ defineExpose({ getJson, insertHtml, insertImage, replaceSelection })
 .ai-edit-label {
   font-size: 12px;
   font-weight: 600;
-  color: var(--n1-text-2);
+  color: var(--n1-color-primary);
 }
 
 .tiptap-content-area {
   min-height: 460px;
   max-height: 580px;
   overflow-y: auto;
-  padding: 16px;
+  padding: 18px 20px;
   color: var(--n1-text-1);
 }
 
 .tiptap-content-area :deep(.ProseMirror) {
   outline: none;
   min-height: 420px;
-  line-height: 1.75;
+  line-height: 1.8;
   font-size: 14px;
+}
+
+.tiptap-content-area :deep(h1),
+.tiptap-content-area :deep(h2),
+.tiptap-content-area :deep(h3) {
+  color: var(--n1-text-1);
+  line-height: 1.4;
+  margin: 1em 0 0.5em;
 }
 
 .tiptap-content-area :deep(table) {
   border-collapse: collapse;
   width: 100%;
-  margin: 10px 0;
+  margin: 12px 0;
+}
+
+.tiptap-content-area :deep(th) {
+  background: var(--n1-table-header-bg);
+  font-weight: 600;
 }
 
 .tiptap-content-area :deep(th),
 .tiptap-content-area :deep(td) {
   border: 1px solid var(--n1-border);
-  padding: 6px 10px;
+  padding: 7px 10px;
 }
 
 .tiptap-content-area :deep(img) {
   max-width: 100%;
-  border-radius: var(--n1-radius);
+  border-radius: var(--n1-radius-small);
 }
 
 .tiptap-statusbar {
-  padding: 6px 12px;
-  border-top: 1px solid var(--n1-border);
-  background: var(--n1-fill-hover);
+  padding: 7px 14px;
+  border-top: 1px solid var(--n1-divider);
+  background: var(--n1-surface-subtle);
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--n1-text-3);
   text-align: right;
 }

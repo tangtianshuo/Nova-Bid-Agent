@@ -5,7 +5,7 @@
  * 描述: 企业图库素材页：左目录树 + 右侧图片卡片网格，支持上传图片、从文档抽图、图注编辑与删除
 -->
 <template>
-  <div class="kb-layout">
+  <div class="kb-layout n1-page-card">
     <KbCategoryTree
       v-model="query.categoryId"
       kb-type="image"
@@ -13,8 +13,8 @@
     />
 
     <div class="kb-main">
-      <el-card shadow="never">
-        <el-form inline :model="query" @submit.prevent>
+      <el-card class="kb-filter-card" shadow="never">
+        <el-form class="search-bar" inline :model="query" @submit.prevent>
           <el-form-item label="关键词">
             <el-input
               v-model="query.keyword"
@@ -340,6 +340,7 @@ onMounted(() => {
 
 <style scoped>
 .kb-layout {
+  padding: 16px;
   display: flex;
   gap: 16px;
   align-items: flex-start;
@@ -350,44 +351,62 @@ onMounted(() => {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
+}
+
+.kb-filter-card :deep(.el-card__body) {
+  padding: 14px 16px 6px;
 }
 
 .kb-image-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 14px;
 }
 
 .kb-image-card {
-  border: 1px solid var(--n1-border);
-  border-radius: 8px;
+  border: 1px solid var(--n1-card-border);
+  border-radius: var(--n1-radius);
   overflow: hidden;
-  background: var(--n1-card-bg);
+  background: var(--n1-surface-subtle);
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.18s ease;
+}
+
+.kb-image-card:hover {
+  border-color: var(--n1-color-primary-border-subtle);
+  box-shadow: var(--n1-card-shadow);
+  transform: translateY(-1px);
 }
 
 .kb-image-thumb {
   width: 100%;
-  height: 140px;
+  height: 148px;
   display: block;
+  background: var(--n1-card-bg);
+  border-bottom: 1px solid var(--n1-divider);
 }
 
 .kb-image-placeholder {
   width: 100%;
-  height: 140px;
+  height: 148px;
   display: flex;
   align-items: center;
   justify-content: center;
   background: var(--n1-fill-hover);
+  border-bottom: 1px solid var(--n1-divider);
   color: var(--n1-text-3);
   font-size: 13px;
 }
 
 .kb-image-body {
-  padding: 10px;
+  padding: 12px;
 }
 
 .kb-image-title {
+  font-size: 13px;
   font-weight: 600;
   color: var(--n1-text-1);
   overflow: hidden;
@@ -405,7 +424,9 @@ onMounted(() => {
 }
 
 .kb-image-actions {
-  margin-top: 8px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--n1-divider);
   display: flex;
   justify-content: flex-end;
   gap: 8px;
@@ -421,5 +442,15 @@ onMounted(() => {
   margin-top: 6px;
   font-size: 12px;
   color: var(--n1-text-2);
+}
+
+@media (max-width: 960px) {
+  .kb-layout {
+    flex-direction: column;
+  }
+
+  .kb-main {
+    width: 100%;
+  }
 }
 </style>

@@ -5,7 +5,7 @@
  * 描述: AI 编标四步向导工作台壳层（/bid/workbench/:proposalId）：管理顶部四步进度条、方案上下文加载与步骤切换
 -->
 <template>
-  <div v-loading="loading" class="workbench-page">
+  <div v-loading="loading" class="workbench-page n1-page-card">
     <section class="workbench-header-card">
       <div class="workbench-top">
         <div class="workbench-title-area">

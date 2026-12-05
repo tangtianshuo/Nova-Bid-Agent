@@ -5,20 +5,18 @@
  * 描述: 标书项目管理页：支持一对多技术标方案管理、进入 AI 编标工作台、+ 再写一份克隆、多租户隔离与大纲导出
 -->
 <template>
-  <div class="page-container">
-    <el-alert
-      class="tenant-banner"
-      type="info"
-      :closable="false"
-      show-icon
-    >
-      <template #title>
-        当前隔离空间：<strong>{{ auth.tenant?.name ?? '默认租户' }}</strong>
-        —— 单个标书项目可并行维护多份技术标方案，点击「进入工作台」或「+ 再写一份」即可启动四步 AI 编标流水线。
-      </template>
-    </el-alert>
+  <div class="page-container bid-project-page n1-page-card">
+    <section class="tenant-strip">
+      <div class="tenant-strip-main">
+        <span class="tenant-strip-badge">隔离空间</span>
+        <strong class="tenant-strip-name">{{ auth.tenant?.name ?? '默认租户' }}</strong>
+        <span class="tenant-strip-desc">
+          单个标书项目可并行维护多份技术标方案，点击「进入工作台」或「+ 再写一份」即可启动四步 AI 编标流水线。
+        </span>
+      </div>
+    </section>
 
-    <el-card>
+    <el-card class="filter-card">
       <el-form class="search-bar" inline :model="queryParam" @submit.prevent>
         <el-form-item label="项目编号">
           <el-input v-model="queryParam.projectCode" placeholder="如 BID-2026-001" clearable @keyup.enter="handleQuery" />
@@ -302,9 +300,9 @@ const columns: N1TableColumn[] = [
   { field: 'projectType', title: '类型', width: 90, slot: 'projectType' },
   { field: 'customerName', title: '招标单位', minWidth: 140 },
   { field: 'parseStatus', title: '招标解析', width: 95, slot: 'parseStatus' },
-  { field: 'proposals', title: '技术标方案', width: 195, slot: 'proposals' },
-  { field: 'createTime', title: '创建时间', minWidth: 165, formatter: dateTimeFormatter },
-  { field: 'action', title: '操作', width: 290, fixed: 'right', slot: 'action' },
+  { field: 'proposals', title: '技术标方案', width: 205, slot: 'proposals' },
+  { field: 'createTime', title: '创建时间', minWidth: 180, formatter: dateTimeFormatter },
+  { field: 'action', title: '操作', width: 240, fixed: 'right', slot: 'action' },
 ]
 
 const loading = ref(false)
@@ -583,8 +581,59 @@ function parseTagType(status: BidParseStatus): 'success' | 'warning' | 'danger' 
 </script>
 
 <style scoped>
-.tenant-banner {
-  margin-bottom: 12px;
+.bid-project-page {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tenant-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: var(--n1-radius);
+  border: 1px solid var(--n1-color-primary-border-subtle);
+  background: var(--n1-color-primary-bg-light);
+}
+
+.tenant-strip-main {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.tenant-strip-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--n1-color-primary);
+}
+
+.tenant-strip-name {
+  color: var(--n1-text-1);
+  font-weight: 700;
+}
+
+.tenant-strip-desc {
+  color: var(--n1-text-2);
+}
+
+.filter-card :deep(.el-card__body) {
+  padding: 14px 16px 6px;
+}
+
+.table-card {
+  margin-top: 0;
 }
 
 .proposal-cell {
@@ -604,19 +653,20 @@ function parseTagType(status: BidParseStatus): 'success' | 'warning' | 'danger' 
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--n1-border);
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--n1-divider);
 }
 
 .drawer-project-title {
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--n1-text-1);
 }
 
 .drawer-project-meta {
   margin-top: 4px;
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--n1-text-3);
 }
 
@@ -630,10 +680,18 @@ function parseTagType(status: BidParseStatus): 'success' | 'warning' | 'danger' 
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 14px;
-  border: 1px solid var(--n1-border);
+  padding: 14px 16px;
+  border: 1px solid var(--n1-card-border);
   border-radius: var(--n1-radius);
-  background: var(--n1-bg-card);
+  background: var(--n1-surface-subtle);
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.proposal-card:hover {
+  border-color: var(--n1-color-primary-border-subtle);
+  box-shadow: var(--n1-card-shadow);
 }
 
 .proposal-card-top {
@@ -646,6 +704,7 @@ function parseTagType(status: BidParseStatus): 'success' | 'warning' | 'danger' 
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .proposal-name {
@@ -656,12 +715,14 @@ function parseTagType(status: BidParseStatus): 'success' | 'warning' | 'danger' 
 
 .proposal-meta {
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--n1-text-3);
 }
 
 .proposal-card-actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -680,12 +741,13 @@ function parseTagType(status: BidParseStatus): 'success' | 'warning' | 'danger' 
 
 .outline-pre {
   margin: 0;
-  padding: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--n1-border);
   border-radius: var(--n1-radius);
-  background: var(--n1-fill-hover);
+  background: var(--n1-surface-subtle);
   color: var(--n1-text-1);
   font-size: 13px;
-  line-height: 1.6;
+  line-height: 1.65;
   white-space: pre-wrap;
   word-break: break-word;
 }

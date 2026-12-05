@@ -605,8 +605,8 @@ defineExpose({ applyPreset, form })
 }
 
 .card-title {
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 700;
   color: var(--n1-text-1);
 }
 
@@ -626,11 +626,19 @@ defineExpose({ applyPreset, form })
 }
 
 .upload-slot {
-  padding: 12px;
+  padding: 14px;
   border: 1px dashed var(--n1-border);
   border-radius: var(--n1-radius);
-  background: var(--n1-fill-hover);
-  min-height: 104px;
+  background: var(--n1-surface-subtle);
+  min-height: 112px;
+  transition:
+    border-color 0.18s ease,
+    background-color 0.18s ease;
+}
+
+.upload-slot:hover {
+  border-color: var(--n1-color-primary);
+  background: var(--n1-color-primary-bg-light);
 }
 
 .slot-header {
@@ -642,7 +650,7 @@ defineExpose({ applyPreset, form })
 
 .slot-title {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--n1-text-1);
 }
 
@@ -666,12 +674,14 @@ defineExpose({ applyPreset, form })
 
 .field-label {
   font-size: 13px;
+  font-weight: 500;
   color: var(--n1-text-2);
 }
 
 .words-summary {
   margin-left: 8px;
   font-size: 13px;
+  font-variant-numeric: tabular-nums;
   color: var(--n1-text-2);
 }
 

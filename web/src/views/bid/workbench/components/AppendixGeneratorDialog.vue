@@ -320,9 +320,9 @@ function getGanttBars(app: BidAppendixTableVO): { workName: string, workTime: nu
   position: relative;
   flex: 1;
   height: 18px;
-  background: var(--n1-bg-card);
+  background: var(--n1-surface-subtle);
   border: 1px solid var(--n1-border);
-  border-radius: 3px;
+  border-radius: 4px;
   overflow: hidden;
 }
 

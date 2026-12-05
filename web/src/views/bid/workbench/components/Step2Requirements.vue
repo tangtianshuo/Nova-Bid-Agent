@@ -532,8 +532,8 @@ defineExpose({ form, removeCriterion })
 }
 
 .pane-title {
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 700;
   color: var(--n1-text-1);
 }
 
@@ -548,7 +548,7 @@ defineExpose({ form, removeCriterion })
 .pdf-iframe-wrap {
   height: 640px;
   border: 1px solid var(--n1-border);
-  border-radius: var(--n1-radius);
+  border-radius: var(--n1-radius-small);
   overflow: hidden;
 }
 
@@ -561,22 +561,23 @@ defineExpose({ form, removeCriterion })
 .markdown-preview-box {
   height: 640px;
   overflow-y: auto;
-  padding: 12px;
+  padding: 14px 16px;
   border: 1px solid var(--n1-border);
-  border-radius: var(--n1-radius);
-  background: var(--n1-fill-hover);
+  border-radius: var(--n1-radius-small);
+  background: var(--n1-surface-subtle);
   color: var(--n1-text-1);
   font-size: 13px;
-  line-height: 1.65;
+  line-height: 1.7;
   white-space: pre-wrap;
   word-break: break-word;
 }
 
 .highlight-match {
-  padding: 0 2px;
-  border-radius: 2px;
-  background: var(--el-color-warning-light-7);
-  color: var(--n1-text-1);
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--n1-color-accent-bg-light);
+  color: var(--n1-color-accent);
+  font-weight: 600;
 }
 
 .parse-banner {
@@ -633,5 +634,17 @@ defineExpose({ form, removeCriterion })
 .footer-right {
   display: flex;
   gap: 8px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 1120px) {
+  .step2-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pdf-iframe-wrap,
+  .markdown-preview-box {
+    height: 360px;
+  }
 }
 </style>

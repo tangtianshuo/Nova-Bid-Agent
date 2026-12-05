@@ -5,7 +5,7 @@
  * 描述: 企业结构化产品库页面：左目录树 + 右侧 N1Table 列表、单条录入/编辑弹窗及 AI 分析录入弹窗
 -->
 <template>
-  <div class="kb-layout">
+  <div class="kb-layout n1-page-card">
     <KbCategoryTree
       v-model="query.categoryId"
       kb-type="product"
@@ -13,8 +13,8 @@
     />
 
     <div class="kb-main">
-      <el-card shadow="never">
-        <el-form inline :model="query" @submit.prevent>
+      <el-card class="kb-filter-card" shadow="never">
+        <el-form class="search-bar" inline :model="query" @submit.prevent>
           <el-form-item label="关键词">
             <el-input
               v-model="query.keyword"
@@ -360,6 +360,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .kb-layout {
+  padding: 16px;
   display: flex;
   gap: 16px;
   align-items: flex-start;
@@ -370,11 +371,15 @@ onBeforeUnmount(() => {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
+}
+
+.kb-filter-card :deep(.el-card__body) {
+  padding: 14px 16px 6px;
 }
 
 .kb-pagination {
-  margin-top: 16px;
+  margin-top: 14px;
   display: flex;
   justify-content: flex-end;
 }
@@ -396,5 +401,15 @@ onBeforeUnmount(() => {
   margin-top: 6px;
   font-size: 12px;
   color: var(--n1-text-2);
+}
+
+@media (max-width: 960px) {
+  .kb-layout {
+    flex-direction: column;
+  }
+
+  .kb-main {
+    width: 100%;
+  }
 }
 </style>

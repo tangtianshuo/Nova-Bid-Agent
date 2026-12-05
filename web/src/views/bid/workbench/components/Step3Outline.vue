@@ -470,14 +470,15 @@ defineExpose({ treeNodes, rescalePages, autoNumberAll })
 }
 
 .pane-title {
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 700;
   color: var(--n1-text-1);
 }
 
 .outline-summary {
   margin-top: 4px;
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--n1-text-3);
 }
 
@@ -490,21 +491,23 @@ defineExpose({ treeNodes, rescalePages, autoNumberAll })
 .ref-markdown-box {
   height: 600px;
   overflow-y: auto;
-  padding: 12px;
+  padding: 14px 16px;
   border: 1px solid var(--n1-border);
-  border-radius: var(--n1-radius);
-  background: var(--n1-fill-hover);
+  border-radius: var(--n1-radius-small);
+  background: var(--n1-surface-subtle);
   color: var(--n1-text-1);
   font-size: 13px;
-  line-height: 1.65;
+  line-height: 1.7;
   white-space: pre-wrap;
   word-break: break-word;
 }
 
 .highlight-match {
-  padding: 0 2px;
-  border-radius: 2px;
-  background: var(--el-color-warning-light-7);
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--n1-color-accent-bg-light);
+  color: var(--n1-color-accent);
+  font-weight: 600;
 }
 
 .gen-banner {
@@ -527,10 +530,15 @@ defineExpose({ treeNodes, rescalePages, autoNumberAll })
 }
 
 .root-chapter-block {
-  border: 1px solid var(--n1-border);
+  border: 1px solid var(--n1-card-border);
   border-radius: var(--n1-radius);
-  padding: 10px 12px;
-  background: var(--n1-bg-card);
+  padding: 12px 14px;
+  background: var(--n1-surface-subtle);
+  transition: border-color 0.18s ease;
+}
+
+.root-chapter-block:hover {
+  border-color: var(--n1-color-primary-border-subtle);
 }
 
 .chapter-row {
@@ -564,6 +572,7 @@ defineExpose({ treeNodes, rescalePages, autoNumberAll })
 
 .unit-label {
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--n1-text-3);
   white-space: nowrap;
 }
@@ -577,13 +586,26 @@ defineExpose({ treeNodes, rescalePages, autoNumberAll })
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
   margin-top: 14px;
   padding-top: 12px;
-  border-top: 1px solid var(--n1-border);
+  border-top: 1px solid var(--n1-divider);
 }
 
 .footer-right {
   display: flex;
   gap: 8px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 1120px) {
+  .step3-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ref-markdown-box {
+    height: 320px;
+  }
 }
 </style>

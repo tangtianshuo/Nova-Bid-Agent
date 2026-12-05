@@ -132,13 +132,18 @@ function sourceLabel(source: BidChapterVersionSource): string {
 }
 
 .version-card {
-  padding: 12px;
-  border: 1px solid var(--n1-border);
+  padding: 12px 14px;
+  border: 1px solid var(--n1-card-border);
   border-radius: var(--n1-radius);
-  background: var(--n1-bg-card);
+  background: var(--n1-surface-subtle);
   display: flex;
   flex-direction: column;
   gap: 8px;
+  transition: border-color 0.18s ease;
+}
+
+.version-card:hover {
+  border-color: var(--n1-color-primary-border-subtle);
 }
 
 .version-top {

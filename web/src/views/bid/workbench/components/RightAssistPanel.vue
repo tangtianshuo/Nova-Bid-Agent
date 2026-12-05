@@ -286,10 +286,16 @@ async function handleGenerateAiImage(): Promise<void> {
 
 .criteria-item,
 .hit-card {
-  padding: 10px;
-  border: 1px solid var(--n1-border);
-  border-radius: var(--n1-radius);
-  background: var(--n1-fill-hover);
+  padding: 10px 12px;
+  border: 1px solid var(--n1-card-border);
+  border-radius: var(--n1-radius-small);
+  background: var(--n1-surface-subtle);
+  transition: border-color 0.18s ease;
+}
+
+.criteria-item:hover,
+.hit-card:hover {
+  border-color: var(--n1-color-primary-border-subtle);
 }
 
 .criteria-top,
@@ -335,11 +341,17 @@ async function handleGenerateAiImage(): Promise<void> {
 
 .img-card {
   padding: 8px;
-  border: 1px solid var(--n1-border);
-  border-radius: var(--n1-radius);
+  border: 1px solid var(--n1-card-border);
+  border-radius: var(--n1-radius-small);
+  background: var(--n1-surface-subtle);
   display: flex;
   flex-direction: column;
   gap: 6px;
+  transition: border-color 0.18s ease;
+}
+
+.img-card:hover {
+  border-color: var(--n1-color-primary-border-subtle);
 }
 
 .img-thumb {

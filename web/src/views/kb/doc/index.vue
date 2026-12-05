@@ -5,7 +5,7 @@
  * 描述: 企业文档素材管理页：左目录树 + 右内容区，支持 S3 直传入库、SSE 解析进度、切片预览、重解析与一键抽图
 -->
 <template>
-  <div class="kb-layout">
+  <div class="kb-layout n1-page-card">
     <KbCategoryTree
       v-model="query.categoryId"
       kb-type="doc"
@@ -13,8 +13,8 @@
     />
 
     <div class="kb-main">
-      <el-card shadow="never">
-        <el-form inline :model="query" @submit.prevent>
+      <el-card class="kb-filter-card" shadow="never">
+        <el-form class="search-bar" inline :model="query" @submit.prevent>
           <el-form-item label="文档标题">
             <el-input
               v-model="query.keyword"
@@ -371,6 +371,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .kb-layout {
+  padding: 16px;
   display: flex;
   gap: 16px;
   align-items: flex-start;
@@ -381,11 +382,15 @@ onBeforeUnmount(() => {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
+}
+
+.kb-filter-card :deep(.el-card__body) {
+  padding: 14px 16px 6px;
 }
 
 .kb-pagination {
-  margin-top: 16px;
+  margin-top: 14px;
   display: flex;
   justify-content: flex-end;
 }
@@ -411,7 +416,18 @@ onBeforeUnmount(() => {
 
 .kb-chunk-content {
   white-space: pre-wrap;
-  line-height: 1.6;
+  line-height: 1.65;
+  font-size: 13px;
   color: var(--n1-text-2);
+}
+
+@media (max-width: 960px) {
+  .kb-layout {
+    flex-direction: column;
+  }
+
+  .kb-main {
+    width: 100%;
+  }
 }
 </style>

@@ -23,8 +23,12 @@
 
     <div
       class="kb-cat-all"
+      role="button"
+      tabindex="0"
       :class="{ 'is-active': !modelValue }"
       @click="selectCategory(undefined)"
+      @keydown.enter.prevent="selectCategory(undefined)"
+      @keydown.space.prevent="selectCategory(undefined)"
     >
       全部
     </div>
@@ -195,8 +199,9 @@ onMounted(() => {
 
 <style scoped>
 .kb-tree-card {
-  width: 240px;
+  width: 248px;
   flex-shrink: 0;
+  border-radius: var(--n1-radius);
 }
 
 .kb-tree-header {
@@ -206,25 +211,43 @@ onMounted(() => {
 }
 
 .kb-tree-title {
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 700;
   color: var(--n1-text-1);
 }
 
 .kb-cat-all {
-  padding: 6px 10px;
-  margin-bottom: 6px;
-  border-radius: 6px;
+  position: relative;
+  padding: 8px 12px;
+  margin-bottom: 8px;
+  border-radius: var(--n1-radius-small);
   cursor: pointer;
-  font-size: 14px;
+  font-size: 13px;
   color: var(--n1-text-2);
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease;
 }
 
 .kb-cat-all:hover {
   background: var(--n1-fill-hover);
+  color: var(--n1-text-1);
 }
 
 .kb-cat-all.is-active {
   background: var(--n1-color-primary-bg-light);
+  color: var(--n1-color-primary);
+  font-weight: 600;
+}
+
+.kb-tree-card :deep(.el-tree-node__content) {
+  height: 34px;
+  border-radius: var(--n1-radius-small);
+  transition: background-color 0.16s ease;
+}
+
+.kb-tree-card :deep(.el-tree--highlight-current .el-tree-node.is-current > .el-tree-node__content) {
+  background-color: var(--n1-color-primary-bg-light);
   color: var(--n1-color-primary);
   font-weight: 600;
 }
@@ -234,10 +257,13 @@ onMounted(() => {
   align-items: center;
   justify-content: space-between;
   width: 100%;
+  min-width: 0;
   padding-right: 4px;
+  gap: 6px;
 }
 
 .kb-tree-label {
+  font-size: 13px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -246,5 +272,19 @@ onMounted(() => {
 .kb-tree-actions {
   display: inline-flex;
   gap: 2px;
+  flex-shrink: 0;
+  opacity: 0.72;
+  transition: opacity 0.16s ease;
+}
+
+.kb-tree-node:hover .kb-tree-actions,
+.kb-tree-node:focus-within .kb-tree-actions {
+  opacity: 1;
+}
+
+@media (max-width: 960px) {
+  .kb-tree-card {
+    width: 100%;
+  }
 }
 </style>
