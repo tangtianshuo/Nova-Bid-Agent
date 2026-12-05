@@ -1,5 +1,5 @@
-# Nova-Bid-Agent 生产运行编排（ADR-102：纯 NestJS 双进程 + PG17 pgvector + Valkey/Redis + Gotenberg）
-# 对象存储优先对接公有云 S3/OSS（由 server.env 配置 S3_*）
+# Nova-Bid-Agent 生产运行编排（ADR-102：纯 NestJS 双进程 + PG17 pgvector + Valkey/Redis + RustFS S3 + Gotenberg）
+# 内置 RustFS 提供开箱即用 S3 兼容对象存储（端口 19000）；如需切换公有云 OSS/COS/R2，直接修改 server.env 中的 S3_* 即可
 services:
   nova-bid:
     image: ${NOVA_BID_IMAGE:-nova-bid:latest}
@@ -17,6 +17,8 @@ services:
       db:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      s3:
         condition: service_healthy
     ports:
       - "0.0.0.0:18081:80"
@@ -48,6 +50,8 @@ services:
       db:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      s3:
         condition: service_healthy
       nova-bid:
         condition: service_healthy
@@ -87,6 +91,31 @@ services:
     networks:
       - default
 
+  s3:
+    image: rustfs/rustfs:latest
+    container_name: nova-bid-s3
+    restart: unless-stopped
+    environment:
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY_ID:?S3_ACCESS_KEY_ID missing in .env}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_ACCESS_KEY:?S3_SECRET_ACCESS_KEY missing in .env}
+      RUSTFS_CORS_ALLOWED_ORIGINS: "*"
+      RUSTFS_CONSOLE_CORS_ALLOWED_ORIGINS: "*"
+    ports:
+      - "0.0.0.0:19000:9000"
+    volumes:
+      - nova_bid_s3:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:9000/health >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - default
+
   gotenberg:
     image: gotenberg/gotenberg:8
     container_name: nova-bid-gotenberg
@@ -103,3 +132,4 @@ networks:
 volumes:
   nova_bid_db:
   nova_bid_redis:
+  nova_bid_s3:
